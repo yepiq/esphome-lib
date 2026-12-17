@@ -57,7 +57,7 @@ packages:
   - !include
     file: kincony-kc868-a6/relay.yaml
     vars:
-      relay:
+      relay: &relay1
         id: r1
         output_id: r1_output
         name: Relay 1
@@ -66,7 +66,7 @@ packages:
   - !include
     file: kincony-kc868-a6/relay.yaml
     vars:
-      relay:
+      relay: &relay2
         id: r2
         output_id: r2_output
         name: Relay 2
@@ -75,7 +75,7 @@ packages:
   - !include
     file: kincony-kc868-a6/relay.yaml
     vars:
-      relay:
+      relay: &relay3
         id: r3
         output_id: r3_output
         name: Relay 3
@@ -84,7 +84,7 @@ packages:
   - !include
     file: kincony-kc868-a6/relay.yaml
     vars:
-      relay:
+      relay: &relay4
         id: r4
         output_id: r4_output
         name: Relay 4
@@ -93,7 +93,7 @@ packages:
   - !include
     file: kincony-kc868-a6/relay.yaml
     vars:
-      relay:
+      relay: &relay5
         id: r5
         output_id: r5_output
         name: Relay 5
@@ -102,12 +102,18 @@ packages:
   - !include
     file: kincony-kc868-a6/relay.yaml
     vars:
-      relay:
+      relay: &relay6
         id: r6
         output_id: r6_output
         name: Relay 6
         number: 5
         config: ${kincony_kc868_a6_relay6}
+  - !include
+    file: ../modules/relay-cycle-group.yaml
+    vars:
+      cycle_group:
+        id: kincony_kc868_a6_relays
+        channels: [*relay1, *relay2, *relay3, *relay4, *relay5, *relay6]
   - !include
     file: kincony-kc868-a6/digital-input.yaml
     condition: ${ kincony_kc868_a6_digital_input1.get("enabled", true) }

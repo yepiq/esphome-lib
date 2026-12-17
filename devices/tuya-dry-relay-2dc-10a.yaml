@@ -73,9 +73,10 @@ packages:
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay1
         id: relay_1
-        entity: '${ relay_1_entity | default({"type": "switch", "name": "Relay 1"}) }'
+        default_name: Relay 1
+        entity: ${ relay_1_entity | default({}) }
         power:
           pin: ${relay1_pin}
           inverted: ${relay1_inverted}
@@ -89,9 +90,10 @@ packages:
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay2
         id: relay_2
-        entity: '${ relay_2_entity | default({"type": "switch", "name": "Relay 2"}) }'
+        default_name: Relay 2
+        entity: ${ relay_2_entity | default({}) }
         power:
           pin: ${relay2_pin}
           inverted: ${relay2_inverted}
@@ -102,6 +104,12 @@ packages:
           name: Button 2
           pin: ${button2_pin}
           inverted: ${button2_inverted}
+  - !include
+    file: ../packages/modules/relay-cycle-group.yaml
+    vars:
+      cycle_group:
+        id: dry_relays
+        channels: [*relay1, *relay2]
   - ${ _master_switch_pkg if relay_1_enabled or relay_2_enabled else {} }
 
 status_led:

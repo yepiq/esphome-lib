@@ -18,6 +18,33 @@ cases:
     contract: serial-bridge
   - id: esp32-switch
     file: tests/fixtures/relay.yaml
+    contract: relay-cycle
+  - id: detached-switch
+    file: tests/fixtures/relay.yaml
+    substitutions: {control_mode: detached}
+    contract: relay-cycle
+  - id: no-control-switch
+    file: tests/fixtures/relay.yaml
+    substitutions: {control_mode: none}
+    contract: relay-cycle
+  - id: socket-cycle
+    file: devices/tuya-socket-1pm-cbu.yaml
+    contract: socket-cycle
+  - id: dry-relay-cycles
+    file: tests/fixtures/relay-cycles.yaml
+    contract: dry-relay-cycles
+  - id: dry-relay-cycle-only
+    file: tests/fixtures/relay-cycles.yaml
+    substitutions: {test_device: tuya-dry-relay-2dc-10a}
+    contract: dry-relay-cycle-only
+  - id: dry-relay-cycles-opt-out
+    file: tests/fixtures/relay-cycles.yaml
+    substitutions: {test_channels: "${ [2, 4] }"}
+    contract: dry-relay-cycles
+  - id: dry-relay-cycles-none
+    file: tests/fixtures/relay-cycles.yaml
+    substitutions: {test_channels: "${ [] }"}
+    contract: dry-relay-cycles
   - id: rf-receiver-esp32
     file: tests/fixtures/rf-receiver.yaml
     contract: rf-receiver
@@ -70,8 +97,10 @@ cases:
     file: tests/fixtures/relay-multi.yaml
   - id: kincony-roles
     file: tests/fixtures/kincony-roles.yaml
+    contract: kincony-roles
   - id: waveshare-roles
     file: tests/fixtures/waveshare-roles.yaml
+    contract: waveshare-roles
   - id: fan-instances
     file: tests/fixtures/fan-instances.yaml
     contract: fan433
@@ -184,6 +213,10 @@ cases:
   - id: strip4-custom-relay
     file: tests/fixtures/device-family.yaml
     substitutions: {test_family: strip-4pm, test_profile: t1u, relay1_id: desk, relay1_name: Desk}
+    contract: strip4
+  - id: strip4-cycle-opt-out
+    file: tests/fixtures/device-family.yaml
+    substitutions: {test_family: strip-4pm, test_profile: cbu, test_cycle: "${ {'enabled': false} }"}
     contract: strip4
   - id: strip4-offline
     file: tests/fixtures/device-family.yaml

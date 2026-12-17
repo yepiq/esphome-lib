@@ -81,8 +81,17 @@ Core invariants:
 - Integrated physical buttons, when present, toggle POWER.
 - External wall-switch inputs toggle PRIMARY so facade state remains synchronized.
 - Valve and adapter-style light entities target CONTROL while their POWER switch remains independent.
-- The optional power-cycle feature exposes a template button backed by an `${rc.id}_power_cycle`
-  script. The off-time defaults to `3s`; `rc.power_cycle.delay` overrides it when needed.
+- The `${rc.id}_power_cycle_button` template button calls `${rc.id}_power_cycle`. Use single
+  execution and guard on POWER being ON before cutting power. Overlapping requests must leave
+  the pending return to ON intact. Off-time defaults to `5s` independently of startup restoration.
+- Visible local switches participate automatically. Hidden, internal, disabled-by-default,
+  detached and no-control channels, lights and valves require explicit opt-in. Disabled entities
+  never participate. `rc.entity.power_cycle` overrides `rc.power_cycle` per field (`enabled`,
+  `name`, `delay`). Names default to `Reboot <entity name>` or `Reboot <cycle_label>`.
+- Use `relay-control/power-cycle-members.yaml` for both single-channel and group eligibility.
+  Supply channel objects by YAML alias to `relay-cycle-group.yaml` or `relay-group.yaml`.
+  Only create the group button with two or more eligible channels. Keep physical master buttons
+  and indicators independent of power-cycle membership.
 
 Relay-control exposes `${rc.id}_primary_on`, `${rc.id}_primary_off`, and
 `${rc.id}_primary_toggle` scripts for physical inputs. Primary switch commands delegate directly to
@@ -115,13 +124,12 @@ packages:
         entity:
           type: switch
           name: None
+          power_cycle:
+            delay: 10s
         power:
           pin: GPIO4
           inverted: false
           strapping: false
         control:
           mode: local
-        power_cycle:
-          enabled: true
-          name: Power Cycle
 ```

@@ -16,3 +16,12 @@ packages:
             entity:
               type: valve
               device_class: water
+          relay4:
+            internal: true
+          relay5:
+            entity:
+              power:
+                exposed: false
+          relay6:
+            id: router_switch
+            name: Router

@@ -1,0 +1,27 @@
+# A group sends independent requests. Each relay guards its own state and delay.
+defaults:
+  cycle_group: ${ cycle_group | default({}) }
+  selected_members: !include
+    file: relay-control/power-cycle-members.yaml
+    vars:
+      cycle_channels: ${ cycle_group.get("channels", []) }
+  cycle_members: ${ selected_members if "channels" in cycle_group else cycle_group.get("members", []) }
+  _cycle_button:
+    button:
+      - platform: template
+        name: ${ cycle_group.get("cycle_name", "Reboot All Relays") }
+        id: ${cycle_group.id}_cycle
+        on_press: |-
+          <% set actions = [] %>
+          <% for member in cycle_members %>
+            <% do actions.append({'script.execute': member ~ '_power_cycle'}) %>
+          <% endfor %>
+          ${ actions | list }
+
+packages:
+  - >-
+    ${ {} if ("channels" in cycle_group) != ("members" in cycle_group)
+       and cycle_members is sequence and cycle_members is not string and cycle_members is not mapping
+       and cycle_members | unique | list | length == cycle_members | length
+       else {'INVALID_RELAY_GROUP': 'supply channels or members with unique relay-control IDs'} }
+  - ${ _cycle_button if cycle_members | length >= 2 else {} }

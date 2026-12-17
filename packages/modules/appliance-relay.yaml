@@ -20,6 +20,7 @@ packages:
     vars:
       rc:
         id: ${relay_id}
+        cycle_label: ${ appliance_relay.get("name", "Relay") }
         default_name: ${relay_default_name}
         default_entity_id: ${relay_default_entity_id}
         default_enabled: ${relay_default_enabled}

@@ -16,3 +16,26 @@ packages:
             entity:
               type: valve
               device_class: water
+              power_cycle:
+                enabled: true
+          relay4:
+            entity:
+              disabled_by_default: true
+          relay5:
+            enabled: false
+          relay6:
+            entity:
+              control:
+                mode: detached
+                entity_id: switch.remote
+          relay7:
+            entity:
+              power_cycle:
+                enabled: false
+          relay8:
+            internal: true
+            entity:
+              internal: false
+              name: Server
+              power_cycle:
+                delay: 7s

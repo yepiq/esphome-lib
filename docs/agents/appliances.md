@@ -93,7 +93,9 @@ infrastructure ids remain defaults, but relay-output, relay-entity, UART, RTC, a
 are configurable. Consumers own serial protocols and automations.
 
 Both relay appliances retain their established flat per-channel fields as compatibility defaults,
-but new role configuration belongs under `entity`:
+but new role configuration belongs under `entity`. Configure reboot buttons through
+`relays.relayN.entity.power_cycle`. Pass the same channel definitions to the group helper so
+per-channel overrides and legacy visibility settings apply to both buttons.
 
 ```yaml
 relays:

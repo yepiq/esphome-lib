@@ -60,7 +60,7 @@ packages:
   - !include
     file: waveshare-esp32-s3-eth-8di-8ro/relay.yaml
     vars:
-      relay:
+      relay: &relay1
         id: waveshare_8di8ro_relay_1
         output_id: waveshare_8di8ro_relay_1_output
         name: Relay 1
@@ -69,7 +69,7 @@ packages:
   - !include
     file: waveshare-esp32-s3-eth-8di-8ro/relay.yaml
     vars:
-      relay:
+      relay: &relay2
         id: waveshare_8di8ro_relay_2
         output_id: waveshare_8di8ro_relay_2_output
         name: Relay 2
@@ -78,7 +78,7 @@ packages:
   - !include
     file: waveshare-esp32-s3-eth-8di-8ro/relay.yaml
     vars:
-      relay:
+      relay: &relay3
         id: waveshare_8di8ro_relay_3
         output_id: waveshare_8di8ro_relay_3_output
         name: Relay 3
@@ -87,7 +87,7 @@ packages:
   - !include
     file: waveshare-esp32-s3-eth-8di-8ro/relay.yaml
     vars:
-      relay:
+      relay: &relay4
         id: waveshare_8di8ro_relay_4
         output_id: waveshare_8di8ro_relay_4_output
         name: Relay 4
@@ -96,7 +96,7 @@ packages:
   - !include
     file: waveshare-esp32-s3-eth-8di-8ro/relay.yaml
     vars:
-      relay:
+      relay: &relay5
         id: waveshare_8di8ro_relay_5
         output_id: waveshare_8di8ro_relay_5_output
         name: Relay 5
@@ -105,7 +105,7 @@ packages:
   - !include
     file: waveshare-esp32-s3-eth-8di-8ro/relay.yaml
     vars:
-      relay:
+      relay: &relay6
         id: waveshare_8di8ro_relay_6
         output_id: waveshare_8di8ro_relay_6_output
         name: Relay 6
@@ -114,7 +114,7 @@ packages:
   - !include
     file: waveshare-esp32-s3-eth-8di-8ro/relay.yaml
     vars:
-      relay:
+      relay: &relay7
         id: waveshare_8di8ro_relay_7
         output_id: waveshare_8di8ro_relay_7_output
         name: Relay 7
@@ -123,12 +123,18 @@ packages:
   - !include
     file: waveshare-esp32-s3-eth-8di-8ro/relay.yaml
     vars:
-      relay:
+      relay: &relay8
         id: waveshare_8di8ro_relay_8
         output_id: waveshare_8di8ro_relay_8_output
         name: Relay 8
         number: 7
         config: ${waveshare_8di8ro_relay8}
+  - !include
+    file: ../modules/relay-cycle-group.yaml
+    vars:
+      cycle_group:
+        id: waveshare_8di8ro_relays
+        channels: [*relay1, *relay2, *relay3, *relay4, *relay5, *relay6, *relay7, *relay8]
   - !include
     file: waveshare-esp32-s3-eth-8di-8ro/input.yaml
     condition: ${ waveshare_8di8ro_input1.get("enabled", true) }

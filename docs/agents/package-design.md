@@ -63,7 +63,8 @@ See `packages/README.md` for the consumer contract and dashboard example.
 
 ### Optional Features
 
-- Optional subcomponents should be opt-in and easy to disable.
+- Optional subcomponents should be opt-in and easy to disable. Visible local switches provide
+  a power-cycle button by default and accept `entity.power_cycle.enabled: false` to opt out.
 - Prefer clear namespaced booleans such as `rc.indicator_led.enabled`,
   `rc.external_switch.enabled`, or `rc.power_cycle.enabled`.
 - Disabled optional packages should contribute no components.

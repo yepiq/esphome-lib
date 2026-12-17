@@ -81,6 +81,11 @@ defaults, include vars, channel names, UART overrides and custom relay IDs. Asse
 Tuya datapoints/scaling, T1-M-only alarms, fixed wiring, relay restoration and master-button/power-cycle
 commands. Unsupported profiles are rejected even when their names identify another valid board.
 
+Power-cycle cases check single execution, the ON-state guard, local off/delay/on commands, names,
+per-channel delays and group membership. The dry-relay and strip cases also check physical master
+button membership independently. Mixed KinCony and Waveshare roles cover flat defaults, nested
+overrides and hidden outputs.
+
 Shared-behavior cases cover both strip products, isolated relay groups and fan facades in one
 firmware, missing prerequisites, invalid group membership, both dehumidifier interfaces and all
 16 CT16 channels. Channel overrides exercise names, scaling, per-channel visibility and solar

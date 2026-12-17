@@ -38,12 +38,11 @@ packages:
             id: workshop
             entity:
               type: switch
-              name: None
+              name: Router
+              power_cycle:
+                delay: 10s
             power:
               pin: GPIO4
-            power_cycle:
-              enabled: true
-              delay: 3s
 ```
 
 | `rc` field | Default / meaning |
@@ -54,7 +53,8 @@ packages:
 | `power.output_id` | `<id>_power_output`; required to identify the supplied output for an external provider. |
 | `power.restore_mode` | `RESTORE_DEFAULT_OFF`; fallback for entity restore settings. |
 | `control` | Same fields as `entity.control` below; entity fields take precedence. |
-| `power_cycle.enabled`, `.name`, `.delay` | false, `Power Cycle`, `3s`. |
+| `power_cycle.enabled`, `.name`, `.delay` | Optional defaults for the corresponding `entity.power_cycle` fields. |
+| `cycle_label` | Fallback label for unnamed channels. Defaults to `Relay`. |
 
 ### Entity Fields
 
@@ -76,6 +76,9 @@ packages:
 | `power.exposed` | true for switches, false for lights/valves; separately exposes physical POWER when needed. |
 | `power.id`, `.name`, `.icon`, `.disabled_by_default` | `<rc.id>_power_relay`, `Power`, empty, false for a separate backing switch. |
 | `power.restore_mode` | Overrides `entity.restore_mode`, which overrides `rc.power.restore_mode`. |
+| `power_cycle.enabled` | Automatic for visible local switches. Set `false` to opt out or `true` to opt in. |
+| `power_cycle.name` | `Reboot <entity name>`, or `Reboot <cycle_label>` for an unnamed channel. |
+| `power_cycle.delay` | Time without power. Defaults to `5s`. |
 
 A local light owns its output directly unless separate POWER exposure is requested. Valves and
 other roles needing a backing switch keep restoration there. Do not assume a backing switch ID
@@ -83,6 +86,18 @@ exists for every role. `power.internal` at the `rc` level is a low-level overrid
 visibility; prefer the entity's visibility and `entity.power.exposed` in consumer configurations.
 Profile authors can set `rc.default_name`, `default_entity_id`, `default_enabled`,
 `default_internal` and `default_disabled_by_default` without overriding explicit entity choices.
+
+### Relay Power Cycling
+
+The `<id>_power_cycle_button` button starts `<id>_power_cycle` only for a powered load.
+The script turns local POWER off, waits for the configured delay and turns it back on.
+It ignores overlapping requests, including group requests. A channel that starts OFF stays OFF.
+The cycle runs on the device even if Home Assistant disconnects. Startup `restore_mode` is independent.
+
+Lights, valves, detached or no-control channels, internal switches, switches with hidden POWER
+and entities marked `disabled_by_default` require explicit opt-in. Even on a detached channel,
+the button cycles the physical output. `entity.enabled: false` always removes the feature.
+Settings under `entity.power_cycle` override `rc.power_cycle` field by field.
 
 ### Inputs And Indicators
 
@@ -188,16 +203,26 @@ and a power-cycle button. A physical button can call `script.execute: sockets_to
 | `relay_group` field | Default | Meaning |
 | --- | --- | --- |
 | `id` | Required | Unique prefix for the group's command and button IDs. |
-| `members` | Required | Nonempty list of unique relay-control `rc.id` values, in command order. |
+| `members` | Required unless using `channels` | Nonempty list of unique `rc.id` values in command order. Each must support power cycling. |
+| `channels` | Optional | List of complete `rc` objects. The group derives member IDs and selects eligible channels for power cycling. |
 | `indicator_id` | Required | Existing light ID; the group controls this light at boot and on state changes. |
 | `state_id` | `<id>_power_status` | Aggregate binary sensor ID. |
 | `state_name` | Power Status | Aggregate entity name. |
 | `cycle_name` | Reboot All Relays | Power-cycle button name. |
 
-Members must provide their POWER state and on/off/cycle scripts. Do not include disabled relay
-entities or members without `rc.power_cycle.enabled: true`. The group operates physical POWER,
-not detached HA targets. It does not create relays, alter restore modes or change per-member cycle
-delays. Power cycles start consecutively without waiting for each cycle to finish.
+Every member of the indicator and toggle group needs POWER state and on/off scripts. Omit
+entities with `enabled: false`. Use `channels` to let a member opt out of power cycling while
+keeping it in the indicator and toggle group. The [4PM strip](../../devices/tuya-strip-4pm.yaml)
+uses YAML anchors to reference each channel's settings once.
+
+For just the group button, include [`relay-cycle-group.yaml`](relay-cycle-group.yaml) with
+`cycle_group.id` and either `cycle_group.members` or `cycle_group.channels`. The optional
+`cycle_group.cycle_name` overrides `Reboot All Relays`. This helper needs no indicator or master
+button. With `channels` it can also skip disabled entities entirely.
+
+Both helpers create the group button only when at least two channels participate. The button
+starts each script without waiting for the others. Each script checks its own POWER state and
+uses its own delay. Only active loads lose power.
 
 Generated IDs are `<id>_toggle`, `<id>_cycle` (a button), and `state_id`. Multiple groups are
 supported: use distinct IDs, entity names and indicator lights. State is sampled by the template

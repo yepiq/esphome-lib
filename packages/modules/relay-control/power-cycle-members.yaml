@@ -1,0 +1,25 @@
+# Use the same eligibility rules for one rc and for a bank of relay or appliance channels.
+# Appliance channels can supply flat visibility defaults below their nested entity settings.
+|-
+  <% set members = [] %>
+  <% set on_values = ['true', 'yes', 'on', '1'] %>
+  <% for channel in cycle_channels %>
+    <% set config = channel.get('config', {}) %>
+    <% set entity = channel.get('entity', config.get('entity', {})) %>
+    <% set enabled = entity.get('enabled', channel.get('default_enabled', config.get('enabled', true))) %>
+    <% set internal = entity.get('internal', channel.get('default_internal', config.get('internal', false))) %>
+    <% set hidden = entity.get('disabled_by_default',
+           channel.get('default_disabled_by_default', config.get('disabled_by_default', false))) %>
+    <% set exposed = entity.get('power', {}).get('exposed', true) %>
+    <% set mode = entity.get('control', {}).get('mode', channel.get('control', {}).get('mode', 'local')) %>
+    <% set automatic = entity.get('type', 'switch') == 'switch' and mode == 'local'
+       and exposed | string | lower in on_values
+       and internal | string | lower not in on_values
+       and hidden | string | lower not in on_values
+       and channel.get('power', {}).get('internal', false) | string | lower not in on_values %>
+    <% set cycle = entity.get('power_cycle', {}).get('enabled', channel.get('power_cycle', {}).get('enabled', automatic)) %>
+    <% if enabled | string | lower in on_values and cycle | string | lower in on_values %>
+      <% do members.append(channel.get('id', 'rc1')) %>
+    <% endif %>
+  <% endfor %>
+  ${ members | list }

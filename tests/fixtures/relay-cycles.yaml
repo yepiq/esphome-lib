@@ -1,0 +1,37 @@
+substitutions:
+  name: relay-cycles-test
+  test_device: tuya-dry-relay-4dc-10a
+  test_channels: [1, 2, 3]
+packages:
+  - !include
+    file: ../../devices/tuya-dry-relay-4dc-10a.yaml
+    condition: ${ test_device == "tuya-dry-relay-4dc-10a" }
+    vars:
+      enabled_channels: ${test_channels}
+      relay_1_entity:
+        enabled: false
+        power_cycle:
+          enabled: true
+      relay_2_entity:
+        type: light
+        name: Lamp
+        power_cycle:
+          enabled: true
+          delay: 10s
+      relay_3_entity:
+        name: Router
+        power_cycle:
+          name: Restart Internet
+      relay_4_entity:
+        power_cycle:
+          enabled: false
+  - !include
+    file: ../../devices/tuya-dry-relay-2dc-10a.yaml
+    condition: ${ test_device == "tuya-dry-relay-2dc-10a" }
+    vars:
+      relay_1_entity:
+        power_cycle:
+          delay: 9s
+      relay_2_entity:
+        power_cycle:
+          enabled: false

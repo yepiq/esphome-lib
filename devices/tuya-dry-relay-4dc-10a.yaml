@@ -36,10 +36,6 @@ substitutions:
   relay_2_enabled: ${ 2 in (enabled_channels | default([1, 2, 3, 4])) }
   relay_3_enabled: ${ 3 in (enabled_channels | default([1, 2, 3, 4])) }
   relay_4_enabled: ${ 4 in (enabled_channels | default([1, 2, 3, 4])) }
-  relay_1_enabled_cpp: ${ "true" if relay_1_enabled else "false" }
-  relay_2_enabled_cpp: ${ "true" if relay_2_enabled else "false" }
-  relay_3_enabled_cpp: ${ "true" if relay_3_enabled else "false" }
-  relay_4_enabled_cpp: ${ "true" if relay_4_enabled else "false" }
 
 packages:
   - !include ../packages/boards/tuya/cb3s.yaml
@@ -57,9 +53,10 @@ packages:
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay1
         id: relay_1
-        entity: '${ relay_1_entity | default({"type": "switch", "name": "Relay 1"}) if relay_1_enabled else {"type": "switch", "name": "none", "power": {"exposed": false}} }'
+        default_name: Relay 1
+        entity: '${ relay_1_entity | default({}) if relay_1_enabled else {"type": "switch", "name": "none", "power": {"exposed": false}} }'
         power:
           pin: ${relay1_pin}
           inverted: ${relay1_inverted}
@@ -74,9 +71,10 @@ packages:
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay2
         id: relay_2
-        entity: '${ relay_2_entity | default({"type": "switch", "name": "Relay 2"}) if relay_2_enabled else {"type": "switch", "name": "none", "power": {"exposed": false}} }'
+        default_name: Relay 2
+        entity: '${ relay_2_entity | default({}) if relay_2_enabled else {"type": "switch", "name": "none", "power": {"exposed": false}} }'
         power:
           pin: ${relay2_pin}
           inverted: ${relay2_inverted}
@@ -91,9 +89,10 @@ packages:
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay3
         id: relay_3
-        entity: '${ relay_3_entity | default({"type": "switch", "name": "Relay 3"}) if relay_3_enabled else {"type": "switch", "name": "none", "power": {"exposed": false}} }'
+        default_name: Relay 3
+        entity: '${ relay_3_entity | default({}) if relay_3_enabled else {"type": "switch", "name": "none", "power": {"exposed": false}} }'
         power:
           pin: ${relay3_pin}
           inverted: ${relay3_inverted}
@@ -108,9 +107,10 @@ packages:
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay4
         id: relay_4
-        entity: '${ relay_4_entity | default({"type": "switch", "name": "Relay 4"}) if relay_4_enabled else {"type": "switch", "name": "none", "power": {"exposed": false}} }'
+        default_name: Relay 4
+        entity: '${ relay_4_entity | default({}) if relay_4_enabled else {"type": "switch", "name": "none", "power": {"exposed": false}} }'
         power:
           pin: ${relay4_pin}
           inverted: ${relay4_inverted}
@@ -122,6 +122,12 @@ packages:
           name: Button 4
           pin: ${button4_pin}
           inverted: ${button4_inverted}
+  - !include
+    file: ../packages/modules/relay-cycle-group.yaml
+    vars:
+      cycle_group:
+        id: dry_relays
+        channels: [*relay1, *relay2, *relay3, *relay4]
 
 binary_sensor:
   - platform: gpio
@@ -133,56 +139,21 @@ binary_sensor:
       mode:
         input: true
         pullup: ${master_switch_pullup}
-    on_click:
-      - if:
-          condition:
-            lambda: |-
-              return (${relay_1_enabled_cpp} && id(relay_1_power_state).state) ||
-                     (${relay_2_enabled_cpp} && id(relay_2_power_state).state) ||
-                     (${relay_3_enabled_cpp} && id(relay_3_power_state).state) ||
-                     (${relay_4_enabled_cpp} && id(relay_4_power_state).state);
-          then:
-            - if:
-                condition:
-                  lambda: return ${relay_1_enabled_cpp};
-                then:
-                  - script.execute: relay_1_power_off
-            - if:
-                condition:
-                  lambda: return ${relay_2_enabled_cpp};
-                then:
-                  - script.execute: relay_2_power_off
-            - if:
-                condition:
-                  lambda: return ${relay_3_enabled_cpp};
-                then:
-                  - script.execute: relay_3_power_off
-            - if:
-                condition:
-                  lambda: return ${relay_4_enabled_cpp};
-                then:
-                  - script.execute: relay_4_power_off
-          else:
-            - if:
-                condition:
-                  lambda: return ${relay_1_enabled_cpp};
-                then:
-                  - script.execute: relay_1_power_on
-            - if:
-                condition:
-                  lambda: return ${relay_2_enabled_cpp};
-                then:
-                  - script.execute: relay_2_power_on
-            - if:
-                condition:
-                  lambda: return ${relay_3_enabled_cpp};
-                then:
-                  - script.execute: relay_3_power_on
-            - if:
-                condition:
-                  lambda: return ${relay_4_enabled_cpp};
-                then:
-                  - script.execute: relay_4_power_on
+    # Entity removal also removes its POWER state and scripts. Keep the master independent of reboot eligibility.
+    on_click: |-
+      <% set states, off, on = [], [], [] %>
+      <% for selected, entity in [(relay_1_enabled, relay_1_entity | default({})),
+                                  (relay_2_enabled, relay_2_entity | default({})),
+                                  (relay_3_enabled, relay_3_entity | default({})),
+                                  (relay_4_enabled, relay_4_entity | default({}))] %>
+        <% if selected and entity.get('enabled', true) | string | lower == 'true' %>
+          <% set prefix = 'relay_' ~ loop.index ~ '_power_' %>
+          <% do states.append({'binary_sensor.is_on': prefix ~ 'state'}) %>
+          <% do off.append({'script.execute': prefix ~ 'off'}) %>
+          <% do on.append({'script.execute': prefix ~ 'on'}) %>
+        <% endif %>
+      <% endfor %>
+      ${ [{'if': {'condition': {'or': states}, 'then': off, 'else': on}}] if states else [] }
 
 status_led:
   pin:

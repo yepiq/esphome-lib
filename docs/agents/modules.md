@@ -24,6 +24,8 @@ Important modules:
 - `wmbus/qwater-meter.yaml` exposes one complete QWater meter entity profile per include.
 - `relay-group.yaml` aggregates existing relay-control POWER states and commands. Physical wiring,
   member grouping, and the indicator light remain device-owned.
+- `relay-cycle-group.yaml` provides the group reboot button both independently and inside
+  `relay-group.yaml`. Each member's POWER script handles eligibility at press time and its own delay.
 - `fan-power-sync.yaml` shares a template fan's power-switch command flow. MCU feedback, speed
   mappings, guards and oscillation commands remain explicit in each consuming device.
 - `tuya-ct16-channel.yaml` is the CT16 product's repeated channel entity profile. Do not move its

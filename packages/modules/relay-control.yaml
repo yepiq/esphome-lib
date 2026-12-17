@@ -10,7 +10,6 @@ defaults:
   rc_integrated_button: ${ rc.get("integrated_button", {}) }
   rc_external_switch: ${ rc.get("external_switch", {}) }
   rc_external_magic: ${ rc.get("external_magic", {}) }
-  rc_power_cycle: ${ rc.get("power_cycle", {}) }
 
   valid_entity_types:
     switch: switch
@@ -45,7 +44,10 @@ defaults:
   has_integrated_button: ${ rc_integrated_button.get("enabled", false) }
   has_external_switch_gpio: ${ rc_external_switch.get("enabled", false) }
   has_external_magic: ${ rc_external_magic.get("enabled", false) }
-  has_power_cycle: ${ rc_power_cycle.get("enabled", false) }
+  cycle_members: !include
+    file: relay-control/power-cycle-members.yaml
+    vars:
+      cycle_channels: ${ [rc] }
 
 packages:
   # GPIO is the default provider. External providers create the binary output
@@ -79,4 +81,4 @@ packages:
     condition: ${ entity_enabled and has_external_magic }
   - !include
     file: relay-control/power-cycle.yaml
-    condition: ${ entity_enabled and has_power_cycle }
+    condition: ${ entity_enabled and cycle_members | length > 0 }

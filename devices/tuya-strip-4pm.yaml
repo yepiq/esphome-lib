@@ -4,10 +4,11 @@ substitutions:
   friendly_name: Tuya Strip 4PM
   power_strip_profile: ${ (power_strip | default({})).get("profile", "cbu") }
   power_strip_board: ${ power_strip_profile if power_strip_profile in ['cbu', 't1u'] else 'unsupported-power-strip-profile' }
+  # Keep the board selector's unsupported-profile error visible while resolving channel settings.
   power_strip_pins: >-
     ${ {'cbu': {'led': 'GPIO20', 'relays': ['GPIO6', 'GPIO7', 'GPIO8', 'GPIO9', 'GPIO26']},
         't1u': {'led': 'GPIO23', 'relays': ['GPIO26', 'GPIO9', 'GPIO24', 'GPIO21', 'GPIO6']}}
-        .get(power_strip_profile, {}) }
+        .get(power_strip_profile, {'led': none, 'relays': [none] * 5}) }
 
   led_pin: ${power_strip_pins.led}
   led_inverted: false
@@ -46,95 +47,80 @@ packages:
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay1
         id: ${relay1_id}
         entity:
           type: switch
           name: ${relay1_name}
+          power_cycle: ${ (relay_1_entity | default({})).get("power_cycle", {}) }
         power:
           pin: ${relay1_pin}
           inverted: ${relay1_inverted}
         control:
           mode: local
-        power_cycle:
-          enabled: true
-          name: Reboot ${relay1_name}
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay2
         id: ${relay2_id}
         entity:
           type: switch
           name: ${relay2_name}
+          power_cycle: ${ (relay_2_entity | default({})).get("power_cycle", {}) }
         power:
           pin: ${relay2_pin}
           inverted: ${relay2_inverted}
         control:
           mode: local
-        power_cycle:
-          enabled: true
-          name: Reboot ${relay2_name}
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay3
         id: ${relay3_id}
         entity:
           type: switch
           name: ${relay3_name}
+          power_cycle: ${ (relay_3_entity | default({})).get("power_cycle", {}) }
         power:
           pin: ${relay3_pin}
           inverted: ${relay3_inverted}
         control:
           mode: local
-        power_cycle:
-          enabled: true
-          name: Reboot ${relay3_name}
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay4
         id: ${relay4_id}
         entity:
           type: switch
           name: ${relay4_name}
+          power_cycle: ${ (relay_4_entity | default({})).get("power_cycle", {}) }
         power:
           pin: ${relay4_pin}
           inverted: ${relay4_inverted}
         control:
           mode: local
-        power_cycle:
-          enabled: true
-          name: Reboot ${relay4_name}
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
-      rc:
+      rc: &relay5
         id: ${relay5_id}
         entity:
           type: switch
           name: ${relay5_name}
+          power_cycle: ${ (relay_5_entity | default({})).get("power_cycle", {}) }
         power:
           pin: ${relay5_pin}
           inverted: ${relay5_inverted}
         control:
           mode: local
-        power_cycle:
-          enabled: true
-          name: Reboot ${relay5_name}
   - !include ../packages/modules/energy-monitoring-bl0942.yaml
   - !include
     file: ../packages/modules/relay-group.yaml
     vars:
       relay_group:
         id: strip_power
-        members:
-          - ${relay1_id}
-          - ${relay2_id}
-          - ${relay3_id}
-          - ${relay4_id}
-          - ${relay5_id}
+        channels: [*relay1, *relay2, *relay3, *relay4, *relay5]
         state_id: power_status
         indicator_id: status_led
 

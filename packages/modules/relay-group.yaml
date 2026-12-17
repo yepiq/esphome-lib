@@ -1,7 +1,7 @@
 # Aggregate POWER state and commands for relay-control members; no physical wiring.
 defaults:
   relay_group_id: ${relay_group.id}
-  relay_group_members: ${relay_group.members}
+  relay_group_members: ${ relay_group.get("members", relay_group.get("channels", []) | map(attribute="id") | list) }
   relay_group_state_id: ${ relay_group.get("state_id", relay_group_id ~ "_power_status") }
   relay_group_indicator_id: ${relay_group.indicator_id}
 
@@ -11,6 +11,10 @@ packages:
        and relay_group_members is not mapping and relay_group_members | length > 0
        and relay_group_members | unique | list | length == relay_group_members | length
        else {'INVALID_RELAY_GROUP': 'members must be a nonempty list of unique relay-control IDs'} }
+  - !include
+    file: relay-cycle-group.yaml
+    vars:
+      cycle_group: ${relay_group}
 
 esphome:
   on_boot:
@@ -62,14 +66,3 @@ script:
               <% do actions.append({'script.execute': member ~ '_power_on'}) %>
             <% endfor %>
             ${ actions | list }
-
-button:
-  - platform: template
-    name: ${ relay_group.get("cycle_name", "Reboot All Relays") }
-    id: ${relay_group_id}_cycle
-    on_press: |-
-      <% set actions = [] %>
-      <% for member in relay_group_members %>
-        <% do actions.append({'script.execute': member ~ '_power_cycle'}) %>
-      <% endfor %>
-      ${ actions | list }

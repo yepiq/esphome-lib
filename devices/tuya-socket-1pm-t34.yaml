@@ -11,6 +11,7 @@ packages:
     vars:
       rc:
         id: relay
+        cycle_label: Socket
         entity: ${ entity | default({}) }
         power:
           pin: GPIO7

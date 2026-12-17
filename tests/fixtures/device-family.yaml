@@ -7,12 +7,15 @@ substitutions:
   test_channel_b_name: Channel B
   test_networking: {}
   test_energy: {}
+  test_cycle: {}
 packages:
   - !include
     file: ../../devices/tuya-${test_family}.yaml
     vars:
       networking: ${test_networking}
       energy: ${test_energy}
+      relay_1_entity:
+        power_cycle: ${test_cycle}
       ct_clamp:
         profile: ${test_profile}
         channels:

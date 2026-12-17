@@ -1,18 +1,27 @@
 defaults:
   rc: ${ rc | default({}) }
-  rc_power_cycle: ${ rc.get("power_cycle", {}) }
+  rc_entity: ${ rc.get("entity", {}) }
+  rc_power_cycle: ${ dict(rc.get("power_cycle", {}), **rc_entity.get("power_cycle", {})) }
 
   rc_id: ${ rc.get("id", "rc1") }
-  power_cycle_name: ${ rc_power_cycle.get("name", "Power Cycle") }
-  power_cycle_delay: ${ rc_power_cycle.get("delay", "3s") }
+  entity_name: ${ rc_entity.get("name", rc.get("default_name", "none")) }
+  unnamed: [null, none, None, '']
+  cycle_label: ${ rc.get("cycle_label", rc.get("default_name", "Relay")) }
+  cycle_target: ${ entity_name if entity_name not in unnamed else cycle_label if cycle_label not in unnamed else "Relay" }
+  power_cycle_name: ${ rc_power_cycle.get("name", "Reboot " ~ cycle_target) }
+  power_cycle_delay: ${ rc_power_cycle.get("delay", "5s") }
 
 script:
   - id: ${rc_id}_power_cycle
-    mode: restart
+    mode: single
     then:
-      - script.execute: ${rc_id}_power_off
-      - delay: ${power_cycle_delay}
-      - script.execute: ${rc_id}_power_on
+      - if:
+          condition:
+            binary_sensor.is_on: ${rc_id}_power_state
+          then:
+            - script.execute: ${rc_id}_power_off
+            - delay: ${power_cycle_delay}
+            - script.execute: ${rc_id}_power_on
 
 button:
   - platform: template

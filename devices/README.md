@@ -62,8 +62,8 @@ time dependency. Its telemetry IDs and T1-M alarm IDs are unchanged across hardw
 
 The `cbu` and `t1u` profiles each provide four switched sockets, a switched USB supply and a BL0942
 energy monitor. Their physical button switches all five relays off when any is on, or all on when
-all are off. The status LED follows aggregate relay state. Each relay retains its power-cycle
-button, and `Reboot All Relays` operates all five.
+all are off. The status LED follows aggregate relay state. Each relay has a power-cycle
+button by default. `Reboot All Relays` cycles only active, participating outputs.
 
 ```yaml
 substitutions:
@@ -174,7 +174,7 @@ disabled where the package requires it.
 Sonoff BASIC R4/MINIR4, Tuya Mini Switch 1DC/1PM, Relay 1PM 30A and the single-socket profiles
 accept `vars.entity`. This is the [relay-control entity object](../packages/modules/README.md#relay-control),
 not a native ESPHome entity block. It accepts `type`, `enabled`, `id`, `name`, `icon`, `internal`,
-`disabled_by_default`, `restore_mode`, `device_class` (valves), `power` and `control`.
+`disabled_by_default`, `restore_mode`, `device_class` (valves), `power`, `control` and `power_cycle`.
 The default role is a switch named after the device.
 
 ```yaml
@@ -202,8 +202,10 @@ The physical integrated button still operates local POWER; the external wall-swi
 the selected control target. `entity.enabled: false` removes the entity and its control features,
 but leaves the physical output available for your own application.
 
-The 2DC dry relay accepts `relay_1_entity` and `relay_2_entity`; the 4DC accepts those plus
-`relay_3_entity` and `relay_4_entity`. Each uses the same entity schema. The 4DC also accepts
+The 2DC dry relay accepts `relay_1_entity` and `relay_2_entity`. The 4DC accepts those plus
+`relay_3_entity` and `relay_4_entity`. Each uses the same entity schema. Partial settings retain
+the numbered channel name unless you supply a name. Use `name: None` to use the device name.
+The 4DC also accepts
 `enabled_channels` (default `[1, 2, 3, 4]`) to select exposed channels. Both dry-relay devices' optional `rf433`
 object accepts `enabled` (false), `buffer_size` (16kb), `filter` (150us) and `idle` (4ms).
 ESPHome 2026.10 interprets the buffer as bytes on these LibreTiny devices. The new default preserves
@@ -214,6 +216,38 @@ The 3x2 strip uses substitutions `relay1_id` through `relay4_id` (defaults `sock
 `socket_3_4`, `socket_5_6`, `relay_usb`) and corresponding `relay1_name` through `relay4_name`.
 Defaults are `Socket 1&2`, `Socket 3&4`, `Socket 5&6`, `Relay USB`. Its physical button and status
 LED aggregate all four outputs. See the [4PM family](#tuya-strip-4pm) for the five-output model.
+
+### Reboot Buttons
+
+Visible local switches get a `Reboot <name>` button automatically. Unnamed single relays use
+`Reboot Relay` and single sockets use `Reboot Socket`. Pressing it cuts power to an active load
+for five seconds. An output that is already OFF stays OFF. A second press during the delay
+leaves the first cycle running. The controller stays online unless its own connection depends
+on the load.
+
+Set these fields in the device include's `vars` to customize a single relay.
+
+```yaml
+entity:
+  name: Router
+  power_cycle:
+    name: Restart Internet
+    delay: 10s
+```
+
+Set `entity.power_cycle.enabled: false` to opt out. Set it to `true` to explicitly include
+another enabled role such as a light. The [power-cycle settings](../packages/modules/README.md#relay-power-cycling)
+apply to the local output even when control is detached.
+
+Use `relay_1_entity.power_cycle`, `relay_2_entity.power_cycle` and so on for dry relays and
+both strips. The strips accept only the `power_cycle` part of each object. Their last channel is USB.
+KinCony and Waveshare use `relays.relay1.entity.power_cycle` inside the appliance object.
+When at least two channels participate, `Reboot All Relays` starts their cycles together.
+Opting out also removes the channel from this button. Physical master buttons keep their
+existing channel selection.
+
+Existing strip installations keep their button names and IDs. The default off-time has changed
+from three seconds to five, and rebooting now leaves inactive sockets off.
 
 ### BASIC R4 Magic Switch
 

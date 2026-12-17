@@ -83,6 +83,42 @@ def check_ct2(config, substitutions):
         assert not any(item["priority"] == 800 for item in config["esphome"]["on_boot"])
 
 
+def check_master(action, prefixes):
+    assert [str(item["binary_sensor.is_on"]["id"]) for item in action["condition"]["or"]] == [f"{p}_power_state" for p in prefixes]
+    for branch, command in (("then", "off"), ("else", "on")):
+        assert [str(item["script.execute"]["id"]) for item in action[branch]] == [f"{p}_power_{command}" for p in prefixes]
+
+
+def check_cycles(config, names, delays=None):
+    scripts = {f"{prefix}_power_cycle" for prefix in names}
+    assert {i for i in ids(config, "script") if i.endswith("_power_cycle")} == scripts
+    assert {i for i in ids(config, "button") if i.endswith("_power_cycle_button")} == {f"{i}_button" for i in scripts}
+    for prefix, name in names.items():
+        cycle = f"{prefix}_power_cycle"
+        button = entity(config, "button", f"{cycle}_button")
+        assert button["name"] == name and not button.get("internal") and not button["disabled_by_default"]
+        assert str(button["on_press"][0]["then"][0]["script.execute"]["id"]) == cycle
+        script = entity(config, "script", cycle)
+        assert script["mode"] == "single" and len(script["then"]) == 1
+        guard = script["then"][0]["if"]
+        assert str(guard["condition"]["binary_sensor.is_on"]["id"]) == f"{prefix}_power_state"
+        assert not guard.get("else")
+        off, delay, on = guard["then"]
+        assert str(off["script.execute"]["id"]) == f"{prefix}_power_off"
+        assert delay["delay"].total_milliseconds == (delays or {}).get(prefix, 5000)
+        assert str(on["script.execute"]["id"]) == f"{prefix}_power_on"
+
+
+def check_cycle_group(config, group, members, name="Reboot All Relays"):
+    if len(members) < 2:
+        assert f"{group}_cycle" not in ids(config, "button")
+        return
+    reboot = entity(config, "button", f"{group}_cycle")
+    assert reboot["name"] == name
+    actions = reboot["on_press"][0]["then"]
+    assert [str(item["script.execute"]["id"]) for item in actions] == [f"{r}_power_cycle" for r in members]
+
+
 def check_relay_group(config, group, relays, state_id, indicator_id):
     status = entity(config, "binary_sensor", state_id)
     assert "".join(status["lambda"].value.split()) == "return" + "||".join(f"id({r}_power_state).state" for r in relays) + ";"
@@ -99,8 +135,11 @@ def check_relay_group(config, group, relays, state_id, indicator_id):
     assert str(action["condition"]["binary_sensor.is_on"]["id"]) == state_id
     for branch, command in (("then", "off"), ("else", "on")):
         assert [str(item["script.execute"]["id"]) for item in action[branch]] == [f"{r}_power_{command}" for r in relays]
-    reboot = entity(config, "button", f"{group}_cycle")
-    assert [str(item["script.execute"]["id"]) for item in reboot["on_press"][0]["then"]] == [f"{r}_power_cycle" for r in relays]
+
+
+def check_strip_cycles(config, members):
+    check_cycles(config, {r: "Reboot " + entity(config, "switch", f"{r}_power_relay")["name"] for r in members})
+    check_cycle_group(config, "strip_power", members)
 
 
 def check_strip4(config, substitutions):
@@ -115,7 +154,9 @@ def check_strip4(config, substitutions):
         relay = entity(config, "switch", f"{prefix}_power_relay")
         assert relay["name"] == substitutions.get(f"relay{i}_name", f"Socket {i}" if i < 5 else "Relay USB")
         assert relay["restore_mode"] == "RESTORE_DEFAULT_OFF"
-        assert {f"{prefix}_power_{command}" for command in ("on", "off", "cycle")} <= ids(config, "script")
+        assert {f"{prefix}_power_{command}" for command in ("on", "off")} <= ids(config, "script")
+    first_cycles = config["substitutions"].get("test_cycle", {}).get("enabled", True)
+    check_strip_cycles(config, relays if first_cycles else relays[1:])
     led = entity(config, "output", "led_output")
     assert led["pin"]["number"] == (20 if is_cbu else 23) and not led["inverted"]
     status = entity(config, "binary_sensor", "power_status")
@@ -321,6 +362,44 @@ def check(config, contract, substitutions):
         assert config["esphome"]["min_version"] == substitutions["expected_min_version"]
     if contract == "versions":
         return
+    if contract == "relay-cycle":
+        local = substitutions.get("control_mode", "local") == "local"
+        check_cycles(config, {"channel1": "Reboot Relay"} if local else {})
+        return
+    if contract == "socket-cycle":
+        check_cycles(config, {"relay": "Reboot Socket"})
+        return
+    if contract == "dry-relay-cycle-only":
+        check_cycles(config, {"relay_1": "Reboot Relay 1"}, {"relay_1": 9000})
+        check_cycle_group(config, "dry_relays", ["relay_1"])
+        for i in (1, 2):
+            assert entity(config, "switch", f"relay_{i}_power_relay")["name"] == f"Relay {i}"
+        return
+    if contract == "dry-relay-cycles":
+        selected = config["substitutions"]["test_channels"]
+        names = {p: n for i, p, n in [(2, "relay_2", "Reboot Lamp"), (3, "relay_3", "Restart Internet")] if i in selected}
+        check_cycles(config, names, {"relay_2": 10000})
+        check_cycle_group(config, "dry_relays", names)
+        assert "relay_1_power_output" in ids(config, "output")
+        if 1 in selected:
+            assert "relay_1_power_state" not in ids(config, "binary_sensor")
+        master = entity(config, "binary_sensor", "master_switch")["on_click"][0]["then"]
+        active = [f"relay_{i}" for i in selected if i != 1]
+        assert bool(master) == bool(active)
+        if active:
+            check_master(master[0]["if"], active)
+        return
+    if contract == "kincony-roles":
+        check_cycles(config, {"r6": "Reboot Router"})
+        check_cycle_group(config, "kincony_kc868_a6_relays", ["r6"])
+        assert entity(config, "switch", "router_switch")["restore_mode"] == "RESTORE_DEFAULT_OFF"
+        return
+    if contract == "waveshare-roles":
+        names = {"waveshare_8di8ro_relay_3": "Reboot Relay 3", "waveshare_8di8ro_relay_8": "Reboot Server"}
+        check_cycles(config, names, {"waveshare_8di8ro_relay_8": 7000})
+        check_cycle_group(config, "waveshare_8di8ro_relays", names)
+        assert entity(config, "switch", "waveshare_8di8ro_relay_8")["restore_mode"] == "ALWAYS_OFF"
+        return
     if contract == "ct2":
         check_ct2(config, substitutions)
         return
@@ -331,6 +410,7 @@ def check(config, contract, substitutions):
         assert config["bk72xx"]["board"] == "cb2s"
         relays = ["socket_1_2", "socket_3_4", "socket_5_6", "relay_usb"]
         check_relay_group(config, "strip_power", relays, "power_status", "status_led")
+        check_strip_cycles(config, relays)
         for relay, pin in zip(relays, (6, 7, 8, 26)):
             assert entity(config, "output", f"{relay}_power_output")["pin"]["number"] == pin
             assert entity(config, "switch", f"{relay}_power_relay")["restore_mode"] == "RESTORE_DEFAULT_OFF"
@@ -343,9 +423,11 @@ def check(config, contract, substitutions):
         return
     if contract == "relay-groups":
         check_relay_group(config, "first", ["r1"], "first_power_status", "first_led")
-        check_relay_group(config, "second", ["r2"], "custom_status", "second_led")
+        check_relay_group(config, "second", ["r2", "r1"], "custom_status", "second_led")
+        check_cycles(config, {"r1": "Restart One", "r2": "Restart Two"})
+        check_cycle_group(config, "first", ["r1"])
+        check_cycle_group(config, "second", ["r2", "r1"], "Restart Second")
         assert entity(config, "binary_sensor", "custom_status")["name"] == "Second Power"
-        assert entity(config, "button", "second_cycle")["name"] == "Restart Second"
         return
     if contract == "ct16":
         check_ct16(config, substitutions)
@@ -526,12 +608,14 @@ def check(config, contract, substitutions):
         finally:
             path_context.reset(token)
     elif contract == "disabled-basic":
+        check_cycles(config, {})
         assert "sbr4_power_output" in ids(config, "output")
         assert "sbr4_power_state" not in ids(config, "binary_sensor")
         assert "sbr4_primary_toggle" not in ids(config, "script")
         assert "sbr4_magic_switch_dnd" not in ids(config, "switch")
         assert "magic_switch" not in config
     elif contract == "enabled-basic":
+        check_cycles(config, {"sbr4": "Reboot Relay"} if substitutions.get("role", "switch") == "switch" else {})
         assert "sbr4_primary_toggle" in ids(config, "script")
         assert "sbr4_magic_switch_dnd" in ids(config, "switch")
         magic = entity(config, "magic_switch", "sbr4_magic_switch")
@@ -552,12 +636,13 @@ def check(config, contract, substitutions):
             assert (f"{prefix}_power_state" in ids(config, "binary_sensor")) == active
             assert (f"{prefix}_power_on" in ids(config, "script")) == active
         assert ("master_switch" in ids(config, "binary_sensor")) == (first or second)
+        prefixes = [f"relay_{i}" for i, active in ((1, first), (2, second)) if active]
+        names = {p: f"Reboot Relay {p[-1]}" for p in prefixes} if substitutions.get("role", "switch") == "switch" else {}
+        check_cycles(config, names)
+        check_cycle_group(config, "dry_relays", names)
         if first or second:
             action = entity(config, "binary_sensor", "master_switch")["on_click"][0]["then"][0]["if"]
-            prefixes = [f"relay_{i}" for i, active in ((1, first), (2, second)) if active]
-            assert [str(item["binary_sensor.is_on"]["id"]) for item in action["condition"]["or"]] == [f"{p}_power_state" for p in prefixes]
-            for branch, command in (("then", "off"), ("else", "on")):
-                assert [str(item["script.execute"]["id"]) for item in action[branch]] == [f"{p}_power_{command}" for p in prefixes]
+            check_master(action, prefixes)
     elif contract == "radio-frequency":
         assert entity(config, "sx127x", "radio_transceiver")["frequency"] == 868350000
     elif contract == "earu":

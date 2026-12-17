@@ -45,7 +45,7 @@ packages:
     vars:
       relay_group:
         id: second
-        members: [r2]
+        members: [r2, r1]
         state_id: custom_status
         state_name: Second Power
         cycle_name: Restart Second
