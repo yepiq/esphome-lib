@@ -133,6 +133,11 @@ YAML configuration-only changes require config validation only. Compile firmware
 changing C++, including lambda bodies in YAML, and only for affected targets after config passes.
 Host tests supplement this; they do not replace an affected embedded build or hardware verification.
 
+Run `python tests/earu_host_test.py` for EARU temperature changes. It exercises the device's
+actual lambdas with both LibreTiny ADC scales and checks conversion direction, the configured
+limit, fault messages, invalid samples and maintenance. These simulated voltages cannot verify
+the physical temperature at which a breaker trips.
+
 The fan synchronization test resolves the current device packages in an isolated snapshot with
 dummy secrets and local components. It translates the small supported YAML action subset to host
 C++, executes the actual device lambdas with ASan/UBSan, and checks 224 command combinations plus

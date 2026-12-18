@@ -294,7 +294,7 @@ Fixed wiring and further electrical overrides are listed in each device's openin
 
 | Device | Parameters and defaults |
 | --- | --- |
-| EARU | `internal_update_interval: 1s` for BL0942 acquisition; `temperature_update_interval: 1s` for protection samples; `external_update_interval: 10s` for reporting. `temp_adc_scale: 100`; `relay_pulse_duration: 60ms`. See YAML for pin names. |
+| EARU | `internal_update_interval: 1s` for BL0942 acquisition, `temperature_update_interval: 1s` for protection samples, `external_update_interval: 10s` for reporting and `relay_pulse_duration: 60ms`. See YAML for pin names. |
 | CT3 | Include var `tuya_uart_baud_rate: 115200`; some hardware needs 9600. Scales: `voltage_scale: 0.1`, `current_scale: 0.001`, `power_scale: 0.001`, `power_factor_scale: 0.01`, `energy_scale: 0.01`, `frequency_scale: 0.01`. |
 | CT16 | `phA_name`/`phB_name`/`phC_name`: Phase A/B/C; `c01_name` through `c16_name`: C01 through C16. Corresponding `_internal` flags and `sol_internal`: false. `voltage_scale: 0.1`, `current_scale: 0.001`, `power_scale: 1`, `freq_scale: 1`, `energy_scale: 0.01`. |
 | Feyree EVSE, both products | `uart_tx_pin`, `uart_rx_pin`, `uart_baud_rate` (9600). Single-phase TX/RX GPIO17/GPIO16; three-phase PA14/PA13. `last_charge_energy_scale: 0.1`, `single_charge_energy_scale: 0.01`, `balance_energy_scale: 0.001`; `voltage_scale`, `current_scale`, `power_scale`, `temperature_scale`: 0.1. The two products are not interchangeable. |
@@ -302,7 +302,27 @@ Fixed wiring and further electrical overrides are listed in each device's openin
 
 EARU reports native kWh. Older firmware labeled the same numbers Wh; review existing HA energy
 statistics before migrating an older installation. Faster acquisition does not imply faster HA
-reporting, and software temperature protection is not a substitute for hardware protection.
+reporting.
+
+EARU's **Temperature** estimates °C from the [stock profile's P23 input](../data-models/tuya/user-param-key/earu-breaker.json).
+**MCU Temperature** is a separate diagnostic. Lower P23 voltage means a higher estimated
+temperature. Each one-second estimate is checked against **Max Temperature** before it enters
+the ten-second reporting average. A reading above the limit or an invalid ADC sample switches
+the relay off and enables maintenance. **Fault** distinguishes a sensor error from a high
+temperature. A valid reading below the limit does not automatically turn the relay back on.
+
+The inverse curve replaces `temp_adc_scale`. Existing limits are retained. The curve assumes
+a 3.3 V divider and uses [measurements from a related EARU model](https://www.elektroda.com/rtvforum/topic4000643.html)
+and [CBU ADC scaling](https://www.elektroda.com/rtvforum/topic3964392-90.html).
+The measurements span 22–64 °C. The default 100 °C limit is outside that range. The trip
+temperature has not been verified on this model. Keep independent hardware protection in place.
+
+EARU follows ESPHome's recommended LibreTiny and Beken SDK versions. For BK7231N the firmware
+corrects LibreTiny 1.13's count-based reading and uses the
+[1.14 voltage conversion](https://github.com/libretiny-eu/libretiny/blob/v1.14.0/cores/beken-72xx/arduino/src/wiring_analog.c)
+directly when available.
+
+
 CT16 inherits the shared Beken UART read guard and has no scheduled reboot. The receive buffer
 retains LibreTiny's default capacity of 256 bytes. See the
 [UART guard component](../components/bk72xx_uart_guard/README.md) for its scope and upstream

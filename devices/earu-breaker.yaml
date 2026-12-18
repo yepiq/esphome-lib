@@ -41,7 +41,6 @@ substitutions:
 
   # Temperature
   temp_adc_pin: GPIO23
-  temp_adc_scale: 100
 
   # Acquisition drives software fault checks; HA reporting is throttled separately.
   external_update_interval: 10s
@@ -52,51 +51,7 @@ substitutions:
 packages:
   - !include ../packages/boards/tuya/cbu.yaml
 
-# Temporary diagnostics for selective unicast loss; remove after the investigation.
-# Keep the current framework/SDK during collection so upgrades do not confound it.
-bk72xx:
-  framework:
-    version: 1.13.0
-
-external_components:
-  - source: !include ../packages/component-source.yaml
-    components: [bk72xx_wifi_diagnostics]
-    refresh: 0s
-
-bk72xx_wifi_diagnostics:
-  id: earu_wifi_diagnostics
-  unicast_ipv4:
-    name: WiFi RX Unicast IPv4
-  group_ipv4:
-    name: WiFi RX Group IPv4
-  unicast_arp:
-    name: WiFi RX Unicast ARP
-  group_arp:
-    name: WiFi RX Group ARP
-  unicast_eapol:
-    name: WiFi RX Unicast EAPOL
-  group_eapol:
-    name: WiFi RX Group EAPOL
-  event_history:
-    name: WiFi Event History
-  rx_snapshot:
-    name: WiFi RX Snapshot
-
-button:
-  - platform: template
-    name: WiFi Diagnostic Snapshot
-    entity_category: diagnostic
-    on_press:
-      - lambda: id(earu_wifi_diagnostics).snapshot();
-  - platform: template
-    name: WiFi Restart
-    entity_category: config
-    on_press:
-      - lambda: id(earu_wifi_diagnostics).restart_wifi();
-
 esphome:
-  platformio_options:
-    custom_versions.beken-bdk: 3.0.33
   on_boot:
     - priority: 250
       then:
@@ -437,36 +392,48 @@ uart:
   baud_rate: ${bl0942_baud_rate}
 
 sensor:
-  # Sample temperature every second; fault checks run before the HA reporting filter.
+  # Convert P23 once per sample. on_raw_value runs before the reporting filters.
   - platform: adc
-    pin: ${temp_adc_pin}
     name: Temperature
     id: temperature
+    pin:
+      number: ${temp_adc_pin}
+      id: temperature_pin
     device_class: temperature
     state_class: measurement
     unit_of_measurement: °C
     update_interval: ${temperature_update_interval}
     filters:
-      - multiply: ${temp_adc_scale}
+      - lambda: return id(raw_temperature);
       - throttle_average: ${external_update_interval}
     on_raw_value:
       - lambda: |-
-          id(raw_temperature) = x * ${temp_adc_scale};
-          id(fault_state_max_temperature) = id(raw_temperature) > id(max_temperature).state;
+          // On BK7231N, LibreTiny 1.13 reports a 3300 mV range and returns counts as mV.
+          // From 1.14 the 2400 mV range comes with the correct conversion.
+          const bool legacy = analogReadMaxVoltage(id(temperature_pin).get_pin()) == 3300;
+          const float v = legacy ? x * (2400.0f / 2048.0f) : x;
+          // Provisional NTC fit from a related EARU breaker, assuming a 3.3 V divider.
+          const float celsius = v > 0.0f && v < 2.4f
+              ? 1.0f / (0.0036995577f + 0.00032255085f * logf(v / (3.3f - v))) - 273.15f
+              : NAN;
+          id(raw_temperature) = celsius;
+          id(fault_state_max_temperature) = isnan(celsius) || celsius > id(max_temperature).state;
           id(fault_high_temperature).publish_state(id(fault_state_max_temperature));
       - if:
           condition:
             lambda: return id(fault_state_max_temperature) && !id(maintenance_state);
-          then: # Trip on overtemperature
+          then:
             - switch.turn_on: maintenance
             - lambda: |-
+                if (isnan(id(raw_temperature))) {
+                  id(fault).publish_state("Temperature sensor fault");
+                  ESP_LOGE("earu", "TRIPPING! Invalid temperature sensor reading");
+                  return;
+                }
                 char message[40];
                 snprintf(message, sizeof(message), "High temperature: %.1f°C", id(raw_temperature));
                 id(fault).publish_state(message);
-            - logger.log:
-                level: ERROR
-                format: TRIPPING! Temperature %.1f > %.1f
-                args: ['id(raw_temperature)', 'id(max_temperature).state']
+                ESP_LOGE("earu", "TRIPPING! Temperature %.1f > %.1f", id(raw_temperature), id(max_temperature).state);
 
   # Poll BL0942 at the acquisition interval, then throttle entity reporting to HA.
   - platform: bl0942

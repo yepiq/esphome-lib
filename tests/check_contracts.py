@@ -647,25 +647,31 @@ def check(config, contract, substitutions):
         assert entity(config, "sx127x", "radio_transceiver")["frequency"] == 868350000
     elif contract == "earu":
         temperature = entity(config, "sensor", "temperature")
+        assert temperature["platform"] == "adc" and temperature["pin"]["number"] == 23
+        assert entity(config, "sensor", "mcu_temperature")["platform"] == "internal_temperature"
         assert temperature["update_interval"].total_milliseconds == 1000
-        assert temperature["filters"][1]["throttle_average"].total_milliseconds == 10000
+        assert not temperature["raw"]
+        sample, average = temperature["filters"]
+        assert sample["lambda"].value == "return id(raw_temperature);"
+        assert average["throttle_average"].total_milliseconds == 10000
+        convert, trip = temperature["on_raw_value"][0]["then"]
+        assert "id(raw_temperature) = celsius;" in convert["lambda"].value
+        assert "celsius > id(max_temperature).state" in convert["lambda"].value
+        assert str(trip["if"]["then"][0]["switch.turn_on"]["id"]) == "maintenance"
+        limit = entity(config, "number", "max_temperature")
+        assert limit["restore_value"] and limit["initial_value"] == 100
         meter = next(item for item in config["sensor"] if item["platform"] == "bl0942")
         assert meter["update_interval"].total_milliseconds == 1000
         assert meter["energy"]["unit_of_measurement"] == "kWh"
         assert config["uart"][0]["baud_rate"] == 4800
-        assert config["bk72xx"]["framework"]["version"] == "1.13.0"
-        assert config["esphome"]["platformio_options"]["custom_versions.beken-bdk"] == "3.0.33"
-        diagnostics = config["bk72xx_wifi_diagnostics"]
-        assert str(diagnostics["id"]) == "earu_wifi_diagnostics"
-        assert diagnostics["update_interval"].total_milliseconds == 10000
+        from esphome.components.libretiny import ARDUINO_VERSIONS
+
+        assert config["bk72xx"]["framework"]["version"] == str(ARDUINO_VERSIONS["recommended"][0])
+        assert "custom_versions.beken-bdk" not in config["esphome"].get("platformio_options", {})
+        assert "bk72xx_wifi_diagnostics" not in config
         assert config["wifi"]["power_save_mode"] == "NONE"
         assert config["wifi"]["reboot_timeout"].total_milliseconds == 0
         assert config["api"]["reboot_timeout"].total_milliseconds == 0
-        for protocol in ("ipv4", "arp", "eapol"):
-            for destination in ("unicast", "group"):
-                counter = diagnostics[f"{destination}_{protocol}"]
-                assert counter["entity_category"] == "diagnostic"
-                assert counter["state_class"] == "total_increasing"
     elif contract.startswith("wifi-"):
         network = config["wifi"]["networks"][0]
         expected = {
