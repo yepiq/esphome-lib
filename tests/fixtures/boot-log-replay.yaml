@@ -1,0 +1,7 @@
+substitutions:
+  name: test-boot-log-replay
+  test_device: sonoff-basic-r4
+
+packages:
+  - !include ../../devices/${test_device}.yaml
+  - !include ../../packages/modules/boot-log-replay.yaml

@@ -1,0 +1,29 @@
+substitutions:
+  name: test-ct16-virtual
+  esphome_requirements:
+    - source: virtual_uart
+      version: 2026.12.0
+
+packages:
+  - !include ../../devices/tuya-ct-clamp-16em-200a.yaml
+
+# Keep the actual meter and decoder, replacing only the physical bus.
+uart: !remove
+virtual_uart:
+  id: tuya_uart
+  baud_rate: 115200
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        # Tuya report with DP101 (230 V, 1 A, 230 W) and DP115 (123.45 kWh).
+        - virtual_uart.inject_rx:
+            id: tuya_uart
+            data: [
+              0x55, 0xAA, 0x03, 0x07, 0x00, 0x19,
+              0x65, 0x00, 0x00, 0x0D,
+              0xFC, 0x08, 0x00, 0x00, 0xE8, 0x03, 0x00, 0x00,
+              0xE6, 0x00, 0x00, 0x00, 0x00,
+              0x73, 0x02, 0x00, 0x04, 0x00, 0x00, 0x30, 0x39, 0x4B
+            ]

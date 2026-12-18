@@ -18,6 +18,13 @@ jobs:
         include:
           - esphome: 2026.10.0
             targets: --all
+          - esphome: 2026.12.1
+            targets: >-
+              esp32-switch relay-rtc-esp32 relay-rtc-beken relay-rtc-mixed
+              reject-relay-storage reject-relay-rtc-mode reject-relay-rtc-local-light
+              ct16-channels ct16-virtual-uart vevor-lilygo vevor-heltec
+              lcd-backlight lcd-backlight-custom earu-acquisition
+              boot-logs-esp32 boot-logs-beken boot-logs-serial-off
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

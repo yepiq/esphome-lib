@@ -19,6 +19,32 @@ cases:
   - id: esp32-switch
     file: tests/fixtures/relay.yaml
     contract: relay-cycle
+  - id: relay-rtc-esp32
+    file: tests/fixtures/relay-rtc.yaml
+    requires: 2026.11.0
+    contract: relay-rtc
+  - id: relay-rtc-beken
+    file: tests/fixtures/relay-rtc.yaml
+    substitutions: {test_device: tuya-socket-1pm-v2-cb2s}
+    requires: 2026.11.0
+    contract: relay-rtc
+  - id: relay-rtc-mixed
+    file: tests/fixtures/relay-multi.yaml
+    substitutions: {test_valve_rtc: true}
+    requires: 2026.11.0
+    contract: relay-rtc
+  - id: reject-relay-storage
+    file: tests/fixtures/relay-rtc.yaml
+    substitutions: {test_storage: invalid}
+    reject: INVALID_RELAY_RESTORE_STORAGE
+  - id: reject-relay-rtc-mode
+    file: tests/fixtures/relay-rtc.yaml
+    substitutions: {test_restore_mode: ALWAYS_ON}
+    reject: INVALID_RELAY_RESTORE_STORAGE
+  - id: reject-relay-rtc-local-light
+    file: tests/fixtures/relay-rtc.yaml
+    substitutions: {test_role: light}
+    reject: INVALID_RELAY_RESTORE_STORAGE
   - id: detached-switch
     file: tests/fixtures/relay.yaml
     substitutions: {control_mode: detached}
@@ -192,8 +218,8 @@ cases:
     substitutions: {test_profile: t1m, test_channel_a_name: Grid, test_channel_b_name: Solar}
     contract: ct2
   - id: ct2-serial-overrides
-    file: tests/fixtures/device-family.yaml
-    substitutions: {uart_tx_pin: GPIO10, uart_rx_pin: GPIO11, uart_baud_rate: 19200}
+    file: tests/fixtures/ct2-serial-overrides.yaml
+    substitutions: {uart_tx_pin: GPIO0, uart_rx_pin: GPIO1, uart_baud_rate: 19200}
     contract: ct2
   - id: reject-ct2-profile
     file: tests/fixtures/device-family.yaml
@@ -276,6 +302,10 @@ cases:
   - id: dehumidifier-jummico
     file: devices/jummico-dehumidifier.yaml
     contract: dehumidifier
+  - id: ct16-virtual-uart
+    file: tests/fixtures/ct16-virtual-uart.yaml
+    requires: 2026.12.0
+    contract: ct16-virtual-uart
   - id: ct16-channels
     file: devices/tuya-ct-clamp-16em-200a.yaml
     contract: ct16
@@ -366,6 +396,21 @@ cases:
   - id: radio-frequency
     file: tests/fixtures/radio.yaml
     contract: radio-frequency
+  - id: vevor-lilygo
+    file: devices/vevor-7-in-1.yaml
+    local_components: [sx127x_tuning]
+    contract: vevor
+  - id: vevor-heltec
+    file: devices/vevor-7-in-1.yaml
+    substitutions: {board_profile: heltec, weather_station_frequency: 915.025MHz}
+    contract: vevor
+  - id: lcd-backlight
+    file: devices/waveshare-esp32-s3-touch-lcd-7b.yaml
+    local_components: [early_backlight]
+    contract: lcd-backlight
+  - id: lcd-backlight-custom
+    file: tests/fixtures/lcd-backlight.yaml
+    contract: lcd-backlight-custom
   - id: explicit-wifi-no-secrets
     file: tests/fixtures/explicit-wifi.yaml
     secrets: false
@@ -394,6 +439,20 @@ cases:
     file: devices/pro-breeze-dehumidifier.yaml
     substitutions: {log_level: WARN}
     contract: inherited-logger
+  - id: boot-logs-esp32
+    file: tests/fixtures/boot-log-replay.yaml
+    requires: 2026.11.0
+    contract: boot-logs
+  - id: boot-logs-beken
+    file: tests/fixtures/boot-log-replay.yaml
+    substitutions: {test_device: earu-breaker}
+    requires: 2026.11.0
+    contract: boot-logs
+  - id: boot-logs-serial-off
+    file: tests/fixtures/boot-log-replay.yaml
+    substitutions: {test_device: esp07-serial-bridge, log_level: ERROR}
+    requires: 2026.11.0
+    contract: boot-logs
   - id: serial-logger-esp07
     file: kickstart/kickstart-esp07.yaml
     contract: serial-logger-esp07

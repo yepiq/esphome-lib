@@ -1,0 +1,11 @@
+substitutions:
+  name: test-lcd-backlight
+packages:
+  - !include
+    file: ../../packages/appliances/waveshare-esp32-s3-touch-lcd-7b.yaml
+    vars:
+      waveshare_lcd7b:
+        backlight:
+          name: Panel Light
+          id: panel_light
+          restore_mode: RESTORE_DEFAULT_OFF

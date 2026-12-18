@@ -1,0 +1,11 @@
+substitutions:
+  esphome_requirements:
+    - source: switch.restore_state.storage
+      version: 2026.11.0
+
+switch:
+  - id: !extend ${relay_id}
+    restore_mode: !remove
+    initial_state: OFF
+    restore_state:
+      storage: rtc

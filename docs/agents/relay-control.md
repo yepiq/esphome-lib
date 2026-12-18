@@ -59,6 +59,12 @@ facade, state owner, control scripts, and optional features while retaining the 
 physical output. `rc.power.output_id` optionally overrides the physical output id, which otherwise
 defaults to `${rc.id}_power_output`.
 
+Keep the existing restore mode unless the caller opts into `rc.entity.power.restore_storage: rtc`.
+The conditional POWER switch package contributes ESPHome 2026.11.0 and replaces the mode with
+native RTC restoration and an OFF initial state. Reject conflicting modes and local lights, which
+can restore their output independently. Leave platform support checks to ESPHome. Test the default,
+the opt-in, a mixed profile and rejection on older builders. Keep power cycling independent.
+
 The default `rc.power.provider: gpio` creates that output from `rc.power.pin`. Appliance packages may
 instead use `rc.power.provider: external`; the appliance must create the binary output itself and
 pass its id through `rc.power.output_id`. This keeps fixed expander wiring in the appliance while

@@ -1,0 +1,15 @@
+substitutions:
+  esphome_requirements:
+    - source: logger.replay_boot_logs
+      version: 2026.11.0
+
+logger:
+  boot_log_buffer_size: 2048
+
+button:
+  - platform: template
+    name: Replay Boot Logs
+    id: mcu_replay_boot_logs
+    entity_category: diagnostic
+    on_press:
+      - logger.replay_boot_logs:

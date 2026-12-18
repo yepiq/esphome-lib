@@ -68,6 +68,12 @@ def run(command, cwd, env, timeout):
 
 def classify(code, output, case):
     expected = case.get("known_failure", case.get("reject"))
+    if minimum := case.get("requires"):
+        from esphome.config_validation import Version
+        from esphome.const import __version__
+
+        if Version.parse(__version__) < Version.parse(minimum):
+            expected = f"Your ESPHome version is too old. Please update to at least {minimum}"
     if expected:
         if code == 0:
             return "XPASS" if "known_failure" in case else "FAIL"

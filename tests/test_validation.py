@@ -83,6 +83,15 @@ substitutions:
         self.assertEqual(classify(0, "valid", case), "FAIL")
         self.assertEqual(classify(1, "Failed config: unrelated", case), "FAIL")
 
+    def test_feature_minimum_is_enforced(self):
+        error = "Failed config: Your ESPHome version is too old. Please update to at least 2099.1.0"
+        future = {"requires": "2099.1.0"}
+        self.assertEqual(classify(1, error, future), "REJECTED")
+        self.assertEqual(classify(1, error.replace("2099", "2098"), future), "FAIL")
+        self.assertEqual(classify(0, "valid", future), "FAIL")
+        self.assertEqual(classify(0, "valid", {"requires": "2026.10.0"}), "PASS")
+        self.assertEqual(classify(1, error, {"requires": "2026.10.0"}), "FAIL")
+
     def test_duplicate_json_keys_are_rejected(self):
         self.assertEqual(unique_pairs([("a", 1), ("b", 2)]), {"a": 1, "b": 2})
         with self.assertRaises(ValueError):

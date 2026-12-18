@@ -28,6 +28,11 @@ Packages with no additional requirement contribute nothing. Do not enumerate oth
 or inspect networking in an appliance to calculate its version. The base contributes the library
 floor independently of device-specific requirements.
 
+Preserve the minimum for existing consumers when adding optional diagnostics. Select them only
+when the builder supports them, before it validates unfamiliar platforms or fields. A disabled
+entity still needs a valid schema. If a consumer explicitly requires a feature, declare its
+minimum instead of silently omitting it. See [backward compatibility](dependencies.md#backward-compatibility).
+
 Dashboard requirements use the same list. A native top-level `esphome.min_version` overrides the
 resolver under ESPHome's merge rules and is outside this contract. CI scans YAML for other writers
 and checks every passing config's resolved minimum against its complete requirement list. Keep the

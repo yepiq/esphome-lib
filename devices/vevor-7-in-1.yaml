@@ -24,6 +24,11 @@ packages:
         display:
           enabled: true
 
+external_components:
+  - source: !include ../packages/component-source.yaml
+    components: [sx127x_tuning]
+    refresh: 0s
+
 esphome:
   project:
     name: yepiq.Vevor-7-in-1-Receiver
@@ -260,7 +265,29 @@ display:
       it.printf(0, 39, id(radio_oled_font), "D:%.0f R:%.0f UV:%.0f", id(wind_dir).state, id(rain).state, id(uv_index).state);
       it.printf(0, 52, id(radio_oled_font), "OK:%lu Bad:%lu %s", (unsigned long) valid, (unsigned long) bad, valid_age);
 
+number:
+  - platform: sx127x_tuning
+    name: Frequency Offset
+    id: vevor_frequency_offset
+    entity_category: config
+    sx127x_id: radio_transceiver
+    frequency: ${weather_station_frequency}
+    unit_of_measurement: kHz
+    mode: box
+    min_value: -50
+    max_value: 50
+    step: 1
+    initial_value: 0
+    restore_value: false
+    optimistic: true
+
 sensor:
+  - platform: sx127x_tuning
+    sx127x_id: radio_transceiver
+    noise_floor:
+      name: Noise Floor
+      id: vevor_noise_floor
+
   - platform: template
     name: Channel
     id: channel

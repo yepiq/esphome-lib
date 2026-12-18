@@ -498,6 +498,20 @@ Integrated board examples use their corresponding [appliance APIs](../README.md#
 Appliances own physical wiring; applications supply LVGL pages, Modbus controllers/registers or
 radio protocol logic as appropriate. Do not add another board package to an appliance-based device.
 
+### Vevor receiver tuning
+
+ESPHome 2026.12 and later provide two additional controls for the LilyGO and Heltec receivers.
+Older builders keep the fixed frequency. Both profiles use the existing `weather_station_frequency`
+as the centre frequency.
+
+- **Noise Floor** shows the background power in dBm while the radio listens between packets.
+- **Frequency Offset** shifts reception by up to 50 kHz either way in 1 kHz steps. For example,
+  +5 kHz moves the default 868.350 MHz centre to 868.355 MHz. Enter zero to return to the centre.
+
+Compare changes in the valid, missed and invalid packet counts over equal time intervals.
+The offset resets to zero on reboot. To keep a successful setting, put the resulting absolute
+frequency in `weather_station_frequency` for the next build.
+
 ## Entity Roles
 
 - Primary entity: the device's main switch, light, fan, cover or climate entity. A name of `None`

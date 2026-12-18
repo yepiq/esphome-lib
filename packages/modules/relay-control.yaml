@@ -50,6 +50,10 @@ defaults:
       cycle_channels: ${ [rc] }
 
 packages:
+  # A local light can restore its own state and drive the output independently.
+  - >-
+    ${ {'INVALID_RELAY_RESTORE_STORAGE': 'A local light cannot use power.restore_storage'}
+       if entity_enabled and entity_type == 'light' and control_mode == 'local' and 'restore_storage' in entity_power else {} }
   # GPIO is the default provider. External providers create the binary output
   # before including relay-control and pass only its id.
   - !include

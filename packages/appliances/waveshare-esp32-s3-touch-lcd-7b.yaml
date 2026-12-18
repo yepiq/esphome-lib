@@ -64,6 +64,14 @@ power_supply:
     enable_time: 0ms
     keep_on_time: 0ms
 
+external_components:
+  - source: !include ../component-source.yaml
+    components: [early_backlight]
+    refresh: 0s
+
+early_backlight:
+  light_id: ${ waveshare_lcd7b_backlight.get("id", "waveshare_lcd7b_backlight") }
+
 light:
   - platform: monochromatic
     name: ${ waveshare_lcd7b_backlight.get("name", "Backlight") }

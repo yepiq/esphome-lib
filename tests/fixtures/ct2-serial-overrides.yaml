@@ -1,0 +1,6 @@
+packages:
+  - !include device-family.yaml
+
+# Reserve the CB2S logger's UART2 for the meter in this test.
+logger:
+  baud_rate: 0

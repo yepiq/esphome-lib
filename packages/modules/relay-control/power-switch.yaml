@@ -24,8 +24,12 @@ defaults:
   relay_disabled_by_default: ${ entity_disabled_by_default if entity_type == "switch" else entity_power.get("disabled_by_default", false) }
   relay_icon: ${ entity_icon if entity_type == "switch" else power_icon }
   relay_restore_mode: ${ entity_power.get("restore_mode", rc_entity.get("restore_mode", rc_power.get("restore_mode", "RESTORE_DEFAULT_OFF"))) }
+  use_rtc: ${ entity_power.get("restore_storage") == "rtc" and relay_restore_mode | upper == "RESTORE_DEFAULT_OFF" }
 
 packages:
+  - >-
+    ${ {'INVALID_RELAY_RESTORE_STORAGE': 'Set power.restore_storage to rtc with RESTORE_DEFAULT_OFF'}
+       if 'restore_storage' in entity_power and not use_rtc else {} }
   - !include
     file: ../output-switch.yaml
     vars:
@@ -37,6 +41,9 @@ packages:
         icon: ${relay_icon}
         output_id: ${power_output_id}
         restore_mode: ${relay_restore_mode}
+  - !include
+    file: power-restore-rtc.yaml
+    condition: ${use_rtc}
 
 switch:
   - id: !extend ${relay_id}

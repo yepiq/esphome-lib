@@ -100,6 +100,10 @@ The `waveshare_lcd7b` object accepts only the settings below; physical pins/timi
 | `backlight.transition_length` | `250ms` |
 | `networking` | Shared [networking settings](../../modules/networking/README.md); Wi-Fi by default. |
 
+On ESPHome 2026.12 and later, the backlight applies its restored state during light setup,
+after the I²C expander and power supply initialize. Earlier releases write the state on the
+first loop. Both paths respect the selected backlight ID, brightness and restore mode.
+
 ## GT911 Initialization Workaround
 
 I2C deliberately runs at **50 kHz with `scan: false`**. At 400 kHz, the panel has exhibited

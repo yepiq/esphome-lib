@@ -22,6 +22,14 @@ Logs, the snapshot and `results.json` remain at the printed artifact path for in
 Third-party components and fonts can require network access. `ESPHOME_DATA_DIR` may select a
 dedicated reusable test cache; otherwise the cache is temporary too.
 
+Cases with `requires` check both sides of a feature's minimum version. Older builders have to
+reject the configuration with that exact ESPHome version requirement. Supported builders must
+pass configuration and the resolved contract. The CI matrix includes a focused December run.
+
+The `boot-logs-*` cases check the optional logger buffer and replay button on Basic R4, EARU
+and an ESP-07 serial bridge. The bridge keeps serial logging off and a stricter dashboard log
+level. Existing configurations keep replay disabled.
+
 The documentation runner reads complete YAML examples (with `substitutions.name` and `packages`)
 from the root, device, package, module, networking and appliance READMEs. It mirrors this library's
 remote package entries to an isolated working-tree copy, preserves include vars/custom tags, and
@@ -86,10 +94,20 @@ per-channel delays and group membership. The dry-relay and strip cases also chec
 button membership independently. Mixed KinCony and Waveshare roles cover flat defaults, nested
 overrides and hidden outputs.
 
+The `relay-rtc-*` cases check optional switch restoration on Basic R4, a CB2S socket and a
+valve alongside an unchanged light. Invalid storage, conflicting modes and local lights are
+rejected. The ordinary switch cases keep their original restore mode and cycle buttons.
+
 Shared-behavior cases cover both strip products, isolated relay groups and fan facades in one
 firmware, missing prerequisites, invalid group membership, both dehumidifier interfaces and all
 16 CT16 channels. Channel overrides exercise names, scaling, per-channel visibility and solar
 visibility. The CT16 raw decoder stays device-local and unchanged by the channel extraction.
+
+The [CT16 Virtual UART fixture](fixtures/ct16-virtual-uart.yaml) replaces the physical bus in
+the production configuration on ESPHome 2026.12.0 or later. Its boot action injects one Tuya
+frame with phase A and circuit 1 energy data. Validation checks the bus references, frame length,
+checksum, datapoint types and values. It does not execute the C++ decoder. No virtual bus ships
+in the device configuration.
 
 The RF fan matrix covers SX127x and CC1101, explicit IDs and shorthand addresses, combined fan
 membership, individual-only and learn-only configurations, all four synchronization anchors, and

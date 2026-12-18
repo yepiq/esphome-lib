@@ -1,0 +1,16 @@
+substitutions:
+  name: test-relay-rtc
+  test_device: sonoff-basic-r4
+  test_role: switch
+  test_storage: rtc
+  test_restore_mode: RESTORE_DEFAULT_OFF
+
+packages:
+  - !include
+    file: ../../devices/${test_device}.yaml
+    vars:
+      entity:
+        type: ${test_role}
+        restore_mode: ${test_restore_mode}
+        power:
+          restore_storage: ${test_storage}

@@ -5,7 +5,8 @@ from pathlib import Path
 import sys
 
 from esphome import config_validation as cv, pins
-from esphome.config import path_context, read_config
+from esphome.config import iter_components, path_context, read_config
+from esphome.const import __version__
 from esphome.core import CORE
 
 
@@ -21,6 +22,33 @@ def enabled(value):
     return str(value).lower() == "true"
 
 
+def check_vevor(config, substitutions):
+    centre = int(cv.frequency(substitutions.get("weather_station_frequency", "868.350MHz")))
+    radio = entity(config, "sx127x", "radio_transceiver")
+    assert radio["frequency"] == centre and radio["rx_start"]
+    assert config["esphome"]["min_version"] == "2026.10.0"
+    floors = [s for s in config["sensor"] if "noise_floor" in s]
+    offsets = [n for n in config.get("number", []) if str(n.get("id")) == "vevor_frequency_offset"]
+    if cv.Version.parse(__version__) < cv.Version(2026, 12, 0):
+        assert not floors and not offsets
+        return
+
+    floor, = floors
+    assert floor["platform"] == "sx127x" and str(floor["sx127x_id"]) == "radio_transceiver"
+    assert str(floor["noise_floor"]["id"]) == "vevor_noise_floor"
+    offset, = offsets
+    assert offset["platform"] == "template" and offset["unit_of_measurement"] == "kHz"
+    assert (offset["min_value"], offset["max_value"], offset["step"]) == (-50, 50, 1)
+    assert offset["initial_value"] == 0 and not offset["restore_value"]
+    action = offset["set_action"]["then"][0]["sx127x.set_frequency"]
+    assert str(action["id"]) == "radio_transceiver"
+    assert str(centre) in action["frequency"].value and "x * 1000" in action["frequency"].value
+    # Native platform sources live in separate subdirectories of the two components.
+    sources = {r.resource for domain, component in iter_components(config)
+               if domain in ("sensor.sx127x", "number.template") for r in component.resources}
+    assert {"sx127x_sensor.cpp", "template_number.cpp"} <= sources
+
+
 def check_ct2(config, substitutions):
     profile = substitutions.get("test_profile", "cb2s")
     assert config["bk72xx"]["board"] == ("t1-m" if profile == "t1m" else "cb2s")
@@ -28,6 +56,8 @@ def check_ct2(config, substitutions):
     for key, default in (("tx_pin", "GPIO11"), ("rx_pin", "GPIO10")):
         assert uart[key]["number"] == int(substitutions.get(f"uart_{key}", default).removeprefix("GPIO"))
     assert uart["baud_rate"] == int(substitutions.get("uart_baud_rate", 9600))
+    if profile == "cb2s" and uart["tx_pin"]["number"] == 0:
+        assert config["logger"]["baud_rate"] == 0, "CB2S UART2 is in use by the meter"
     assert str(config["tuya"]["uart_id"]) == "tuya_uart"
     assert str(config["tuya"]["time_id"]) == "ha_time"
     channels = {c: substitutions.get(f"test_channel_{c}_name", f"Channel {c.upper()}") for c in "ab"}
@@ -176,7 +206,26 @@ def check_strip4(config, substitutions):
         assert not {"wifi", "ethernet", "network", "api", "ota", "mdns"} & config.keys()
 
 
-def check_ct16(config, substitutions):
+def check_ct16_frame(config):
+    assert not config.get("uart")
+    assert str(config["tuya"]["uart_id"]) == "tuya_uart"
+    assert str(entity(config, "text_sensor", "tuya_product_info")["uart_id"]) == "tuya_uart"
+    assert any(dp["sensor_datapoint"] == 101 and dp["datapoint_type"] == "raw"
+               for dp in config["tuya"]["on_datapoint_update"])
+    inject, = [step["virtual_uart.inject_rx"] for boot in config["esphome"]["on_boot"]
+               for step in boot["then"] if "virtual_uart.inject_rx" in step]
+    assert str(inject["id"]) == "tuya_uart"
+    frame = bytes(inject["data"])
+    assert frame[:4] == b"\x55\xaa\x03\x07"
+    assert int.from_bytes(frame[4:6], "big") == len(frame) - 7
+    assert sum(frame[:-1]) % 256 == frame[-1]
+    assert frame[6:10] == bytes([101, 0, 0, 13])
+    assert [int.from_bytes(frame[i:i + 4], "little") for i in (10, 14, 18)] == [2300, 1000, 230]
+    assert frame[23:27] == bytes([115, 2, 0, 4])
+    assert int.from_bytes(frame[27:-1], "big") == 12345
+
+
+def check_ct16(config, substitutions, virtual=False):
     for number in range(1, 17):
         name = substitutions.get(f"c{number:02d}_name", f"C{number:02d}")
         internal = enabled(substitutions.get(f"c{number:02d}_internal", False))
@@ -202,7 +251,9 @@ def check_ct16(config, substitutions):
         assert detected["entity_category"] == solar["entity_category"] == "diagnostic"
         assert detected["device_class"] == "plug" and solar["icon"] == "mdi:solar-power"
     assert len([s for s in config["sensor"] if s.get("sensor_datapoint", 0) in range(115, 131)]) == 16
-    uart = entity(config, "uart", "tuya_uart")
+    if virtual:
+        check_ct16_frame(config)
+    uart = entity(config, "virtual_uart" if virtual else "uart", "tuya_uart")
     assert uart["baud_rate"] == 115200 and uart["rx_buffer_size"] == 256
     assert "bk72xx_uart_guard" in config
     assert "LT_SERIAL_BUFFER_SIZE" not in config["bk72xx"]["framework"]["options"]
@@ -360,11 +411,47 @@ def check(config, contract, substitutions):
     assert any(item["source"] == "sensor.device_class.uptime" for item in requirements) == (uptime["type"] == "timestamp")
     if "expected_min_version" in substitutions:
         assert config["esphome"]["min_version"] == substitutions["expected_min_version"]
+    replay = "mcu_replay_boot_logs"
+    if contract == "boot-logs":
+        assert config["esphome"]["min_version"] == "2026.11.0"
+        logger = config["logger"]
+        assert logger["boot_log_buffer_size"] == 2048
+        assert logger["level"] == substitutions.get("log_level", "INFO")
+        assert logger["boot_log_level"] == ("ERROR" if logger["level"] == "ERROR" else "WARN")
+        button = entity(config, "button", replay)
+        assert button["name"] == "Replay Boot Logs" and button["entity_category"] == "diagnostic"
+        action, = button["on_press"][0]["then"]
+        assert "logger.replay_boot_logs" in action
+        if "esp8266" in config:
+            assert logger["baud_rate"] == 0
+            assert entity(config, "uart", "serial_uart")["baud_rate"] == 115200
+        if "bk72xx" in config:
+            assert config["uart"][0]["baud_rate"] == 4800
+        return
+    if contract in ("earu", "inherited-logger", "serial-bridge", "relay-cycle"):
+        assert replay not in ids(config, "button")
+        assert not config["logger"].get("boot_log_buffer_size")
     if contract == "versions":
         return
     if contract == "relay-cycle":
+        switch = entity(config, "switch", "channel1_power_relay")
+        assert switch["restore_mode"] == "RESTORE_DEFAULT_OFF" and "restore_state" not in switch
         local = substitutions.get("control_mode", "local") == "local"
         check_cycles(config, {"channel1": "Reboot Relay"} if local else {})
+        return
+    if contract == "relay-rtc":
+        if "test_valve_rtc" in substitutions:
+            switch = entity(config, "switch", "valve_output_switch")
+            light = entity(config, "light", "channel1_control_light")
+            assert light["restore_mode"] == "RESTORE_DEFAULT_OFF" and "restore_state" not in light
+            check_cycles(config, {})
+        else:
+            prefix = "relay" if "bk72xx" in config else "sbr4"
+            switch = entity(config, "switch", f"{prefix}_power_relay")
+            check_cycles(config, {prefix: "Reboot Socket" if prefix == "relay" else "Reboot Relay"})
+        assert config["esphome"]["min_version"] == "2026.11.0"
+        assert "restore_mode" not in switch and switch["initial_state"] is False
+        assert switch["restore_state"] == {"state": "KEEP", "storage": "rtc"}
         return
     if contract == "socket-cycle":
         check_cycles(config, {"relay": "Reboot Socket"})
@@ -429,8 +516,8 @@ def check(config, contract, substitutions):
         check_cycle_group(config, "second", ["r2", "r1"], "Restart Second")
         assert entity(config, "binary_sensor", "custom_status")["name"] == "Second Power"
         return
-    if contract == "ct16":
-        check_ct16(config, substitutions)
+    if contract in ("ct16", "ct16-virtual-uart"):
+        check_ct16(config, substitutions, virtual=contract == "ct16-virtual-uart")
         return
     if contract == "dehumidifier":
         check_dehumidifier(config)
@@ -645,6 +732,20 @@ def check(config, contract, substitutions):
             check_master(action, prefixes)
     elif contract == "radio-frequency":
         assert entity(config, "sx127x", "radio_transceiver")["frequency"] == 868350000
+    elif contract == "vevor":
+        check_vevor(config, substitutions)
+    elif contract in ("lcd-backlight", "lcd-backlight-custom"):
+        custom = contract == "lcd-backlight-custom"
+        light_id = "panel_light" if custom else "waveshare_lcd7b_backlight"
+        backlight = entity(config, "light", light_id)
+        assert str(config["early_backlight"]["light_id"]) == light_id
+        assert backlight["restore_mode"] == ("RESTORE_DEFAULT_OFF" if custom else "RESTORE_DEFAULT_ON")
+        assert backlight["default_transition_length"].total_milliseconds == 250
+        assert config["esphome"]["min_version"] == "2026.10.0"
+        if cv.Version.parse(__version__) >= cv.Version(2026, 12, 0):
+            assert backlight["write_on_setup"]
+        else:
+            assert "write_on_setup" not in backlight
     elif contract == "earu":
         temperature = entity(config, "sensor", "temperature")
         assert temperature["platform"] == "adc" and temperature["pin"]["number"] == 23

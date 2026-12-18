@@ -1,5 +1,6 @@
 substitutions:
   name: test-relay-multi
+  test_valve_rtc: false
 packages:
   - !include ../../packages/boards/tuya/cb2s.yaml
   - !include
@@ -20,5 +21,8 @@ packages:
         entity:
           type: valve
           name: Channel 2
+          power: >-
+            ${ {'restore_storage': 'rtc', 'id': 'valve_output_switch'}
+               if test_valve_rtc | string | lower == 'true' else {} }
         power:
           pin: GPIO7

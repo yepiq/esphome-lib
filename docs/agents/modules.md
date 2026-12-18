@@ -13,6 +13,8 @@ inputs and narrow responsibilities.
 Important modules:
 
 - `networking.yaml` selects Wi-Fi, Ethernet, or no network support and owns API/OTA/mDNS defaults.
+- `boot-log-replay.yaml` is an explicit device-level opt-in for the native boot log buffer and
+  replay button. Keep it out of the base board and preserve logger thresholds and UART settings.
 - `pin.yaml` is the shared pin schema wrapper used by modules that need ESPHome/LibreTiny-safe pins.
 - `relay-control.yaml` is the public relay-control assembler and composes smaller relay-control packages.
 - `appliance-relay.yaml` connects an appliance-owned binary output to the shared relay-control API.

@@ -5,6 +5,18 @@ Read for: Dependency upgrades, custom components and upstream workarounds.
 These instructions supplement [AGENTS.md](../../AGENTS.md). Paths and YAML examples are
 relative to the repository root unless stated otherwise.
 
+## Backward Compatibility
+
+Keep existing consumers working at their supported minimum. Prefer native support when the
+builder provides it. Select each workaround independently and only for affected builds. Check
+the capability directly where possible, or compare the resolved version of the dependency that
+provides the fix. Account for explicit framework pins even when ESPHome defaults to a newer release.
+
+Validate the same consumer at its minimum and on a release with native support. Check which path
+each build selects, including any pinned dependencies. Retire a fallback once supported configurations no
+longer need it. Follow the [package version rules](package-design.md#esphome-version-requirements)
+for features that require a newer release.
+
 ## Dependency Workarounds
 
 When a defect is traced to ESPHome, LibreTiny, PlatformIO, an SDK, or another dependency, do not
@@ -52,8 +64,9 @@ During ESPHome upgrades, check the LibreTiny version actually selected for RTL87
 [LibreTiny PR #397](https://github.com/libretiny-eu/libretiny/pull/397), released in 1.14.0,
 changes `lt_reboot()` to call `sys_reset()`.
 
-Once the library's supported ESPHome baseline selects LibreTiny 1.14.0 or later with that fix,
-remove `-Wl,--wrap=lt_reboot` and `-Wl,--defsym=__wrap_lt_reboot=sys_reset` from
-`packages/boards/templates/base-board-libretiny-realtek.yaml`. Run configuration validation and
-compile an affected WBR3/RTL8720C target, such as `devices/fan-scheeair-nova-100.yaml`, confirming
-the resolved framework version and absence of both flags. Remove this pending note when complete.
+The [Realtek template](../../packages/boards/templates/base-board-libretiny-realtek.yaml)
+currently sets `-Wl,--wrap=lt_reboot` and
+`-Wl,--defsym=__wrap_lt_reboot=sys_reset` together. When making this conditional, keep both flags
+on affected versions and omit both on fixed versions. Validate and compile a WBR3/RTL8720C
+target such as `devices/fan-scheeair-nova-100.yaml` on both paths. Confirm the resolved framework
+version and linker flags. Remove this note when the fallback is retired.

@@ -5,6 +5,27 @@ hardware. The following contracts are for composing an application from modules.
 must provide the shared firmware foundations. Native ESPHome component settings are not implicitly
 accepted as package parameters: use the fields listed here, or a native `!extend` override.
 
+## Boot log replay
+
+Add [`packages/modules/boot-log-replay.yaml`](boot-log-replay.yaml) once to the same remote
+package `files` list as your device. For example, an ESP-07 serial bridge can use these entries.
+
+```yaml
+files:
+  - devices/esp07-serial-bridge.yaml
+  - packages/modules/boot-log-replay.yaml
+```
+
+The module requires ESPHome 2026.11.0 or later. Omitting it leaves the logger and the device's
+minimum version unchanged. Including it reserves 2,048 bytes of RAM for ESPHome messages starting
+when the logger starts. Warnings and errors are retained by default, subject to the dashboard's
+log levels. Serial logging can stay off. The buffer excludes boot ROM output and raw UART traffic.
+
+Open the device's ESPHome logs over the network, then press **Replay Boot Logs**. The first
+press stops capture. Further presses replay the saved lines to all attached log listeners until
+the next reboot. A full buffer drops new lines. See the [ESPHome logger](https://esphome.io/components/logger/)
+for capture settings and limits.
+
 ## RF Receiver
 
 [`remote-receiver-rc-switch.yaml`](remote-receiver-rc-switch.yaml) accepts a `receiver` object:
@@ -76,6 +97,7 @@ packages:
 | `power.exposed` | true for switches, false for lights/valves; separately exposes physical POWER when needed. |
 | `power.id`, `.name`, `.icon`, `.disabled_by_default` | `<rc.id>_power_relay`, `Power`, empty, false for a separate backing switch. |
 | `power.restore_mode` | Overrides `entity.restore_mode`, which overrides `rc.power.restore_mode`. |
+| `power.restore_storage` | Omit for existing behaviour. Set `rtc` to remember the switch state across software restarts and OTA, and start OFF after power loss. |
 | `power_cycle.enabled` | Automatic for visible local switches. Set `false` to opt out or `true` to opt in. |
 | `power_cycle.name` | `Reboot <entity name>`, or `Reboot <cycle_label>` for an unnamed channel. |
 | `power_cycle.delay` | Time without power. Defaults to `5s`. |
@@ -86,6 +108,24 @@ exists for every role. `power.internal` at the `rc` level is a low-level overrid
 visibility; prefer the entity's visibility and `entity.power.exposed` in consumer configurations.
 Profile authors can set `rc.default_name`, `default_entity_id`, `default_enabled`,
 `default_internal` and `default_disabled_by_default` without overriding explicit entity choices.
+
+### Remember relay state until power is lost
+
+Set this under a single-relay device's include vars or inside one channel of a multi-relay device.
+For a direct module include, put the same `entity` inside `rc`.
+
+```yaml
+entity:
+  power:
+    restore_storage: rtc
+```
+
+Only the selected channel changes. This option requires ESPHome 2026.11.0 or later and the
+default `RESTORE_DEFAULT_OFF` mode. It applies to switches, valve backing switches and independent
+POWER switches on detached or no-control lights. Local lights manage their own startup state.
+The first boot without saved state also starts OFF. ESPHome rejects unsupported chips.
+On [supported Beken chips](https://esphome.io/components/switch/), RTC storage is emulated in
+flash and forgotten on power loss. Flash writes still occur.
 
 ### Relay Power Cycling
 
