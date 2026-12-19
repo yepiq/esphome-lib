@@ -33,7 +33,11 @@ packages:
         cf_pin: GPIO22
         cf1_pin: GPIO24
         sel_pin: GPIO20
-        voltage_divider: 755
+        # Predicted for T34. Confirm both sets of values with a known load.
+        voltage_divider: 1510
         current_resistor: 0.00104 ohm
-        current_multiply: 1
+        current_multiply: 0.90
+        beken_pre_2026_11:
+          voltage_divider: 755
+          current_multiply: 0.45
         update_interval: 30s

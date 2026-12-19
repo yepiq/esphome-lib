@@ -33,6 +33,15 @@ mechanism against the relevant source and actual toolchain before recommending o
 Document the upstream issue, any version-specific assumptions, and how to remove the workaround
 after an official fix becomes available.
 
+### Pending: Retire October BL0937 Pulse Compensation
+
+The [ESPHome 2026.11 pulse counter change](https://esphome.io/blog/2026/11/18/esphome-2026-11/)
+selects one interrupt edge for an unfiltered single-edge counter. Earlier Beken builds can
+count short inverted pulses twice. The counter belongs to ESPHome, so the builder version
+selects the calibration even with a LibreTiny pin. When the library minimum reaches 2026.11,
+remove `bl0937_beken`, its conditional include and the opt-ins. Retain the single-edge meter
+values and check all five socket cases.
+
 ### Pending: Remove The Beken UART Read Guard
 
 Monitor [LibreTiny issue #154](https://github.com/libretiny-eu/libretiny/issues/154) and

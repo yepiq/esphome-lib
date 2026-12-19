@@ -1,0 +1,6 @@
+substitutions:
+  name: test-bl0937-defaults
+
+packages:
+  - !include ../../packages/boards/tuya/cb2s.yaml
+  - !include ../../packages/modules/energy-monitoring-bl0937.yaml

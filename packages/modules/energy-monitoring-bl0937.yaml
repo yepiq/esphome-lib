@@ -11,6 +11,13 @@ defaults:
   bl0937_current_multiply: ${ energy.get("current_multiply", 1) }
   bl0937_update_interval: ${ energy.get("update_interval", "30s") }
 
+packages:
+  - !include
+    file: energy-monitoring-bl0937/beken.yaml
+    condition: ${ "beken_pre_2026_11" in energy }
+    vars:
+      calibration: ${ energy.get("beken_pre_2026_11", {}) }
+
 sensor:
   - platform: hlw8012
     id: energy_monitor

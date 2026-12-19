@@ -25,6 +25,7 @@ jobs:
               ct16-channels ct16-virtual-uart vevor-lilygo vevor-heltec
               lcd-backlight lcd-backlight-custom earu-acquisition
               boot-logs-esp32 boot-logs-beken boot-logs-serial-off
+              socket-cycle socket-usb-cb2s socket-v1-cb2s socket-v2-cb2s socket-t34 bl0937-defaults
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

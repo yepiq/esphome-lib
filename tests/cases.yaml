@@ -56,6 +56,26 @@ cases:
   - id: socket-cycle
     file: devices/tuya-socket-1pm-cbu.yaml
     contract: socket-cycle
+    local_components: [bl0937_beken]
+  - id: socket-usb-cb2s
+    file: devices/tuya-socket-1pm-usb-cb2s.yaml
+    contract: socket-cycle
+    local_components: [bl0937_beken]
+  - id: socket-v1-cb2s
+    file: devices/tuya-socket-1pm-v1-cb2s.yaml
+    contract: socket-cycle
+    local_components: [bl0937_beken]
+  - id: socket-v2-cb2s
+    file: devices/tuya-socket-1pm-v2-cb2s.yaml
+    contract: socket-cycle
+    local_components: [bl0937_beken]
+  - id: socket-t34
+    file: devices/tuya-socket-1pm-t34.yaml
+    contract: socket-cycle
+    local_components: [bl0937_beken]
+  - id: bl0937-defaults
+    file: tests/fixtures/bl0937-defaults.yaml
+    contract: bl0937-defaults
   - id: dry-relay-cycles
     file: tests/fixtures/relay-cycles.yaml
     contract: dry-relay-cycles

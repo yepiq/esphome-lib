@@ -31,7 +31,11 @@ packages:
         cf_pin: GPIO6
         cf1_pin: GPIO8
         sel_pin: GPIO11
-        voltage_divider: 775
+        # Predicted for V2 CB2S. Confirm both sets of values with a known load.
+        voltage_divider: 1550
         current_resistor: 0.00104 ohm
-        current_multiply: 1
+        current_multiply: 0.90
+        beken_pre_2026_11:
+          voltage_divider: 775
+          current_multiply: 0.45
         update_interval: 30s

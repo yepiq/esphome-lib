@@ -1,0 +1,8 @@
+external_components:
+  - source: !include ../../component-source.yaml
+    components: [bl0937_beken]
+    refresh: 0s
+
+bl0937_beken:
+  sensor_id: energy_monitor
+  calibration: ${calibration}

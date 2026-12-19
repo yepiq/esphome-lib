@@ -21,6 +21,9 @@ Important modules:
 - `output-switch.yaml` is the low-level output-backed switch used by relay-control where state
   ownership requires it.
 - `energy-monitoring-bl0937.yaml` and `energy-monitoring-bl0942.yaml` expose reusable energy monitor setups.
+  Keep BL0937 Beken pulse compensation opt-in per hardware profile. Validate the resolved
+  settings on both sides of the ESPHome 2026.11 counter change. Mark predictions in the device
+  YAML and device reference until a known-load comparison confirms them.
 - `homekit.yaml` adds HAP-ESPHome support and ESP32 framework options.
 - `radio/driver.yaml` and `radio/display.yaml` provide the capability layers used by the radio appliance.
 - `wmbus/qwater-meter.yaml` exposes one complete QWater meter entity profile per include.

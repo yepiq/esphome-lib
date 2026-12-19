@@ -22,6 +22,33 @@ def enabled(value):
     return str(value).lower() == "true"
 
 
+def check_socket_meter(config):
+    profile = config["esphome"]["name"].removeprefix("tuya-socket-1pm-")
+    legacy = cv.Version.parse(__version__) < cv.Version(2026, 11, 0)
+    # Each pair is (divider, resistor, current multiplier) before and after 2026.11.
+    october, current = {
+        "cbu": ((785, 0.00102, 0.45), (1570, 0.00102, 0.90)),
+        "usb-cb2s": ((860, 0.00148, 0.44), (1750, 0.00150, 0.855)),
+        "v1-cb2s": ((775, 0.00104, 0.453), (1550, 0.00104, 0.906)),
+        "v2-cb2s": ((775, 0.00104, 0.45), (1550, 0.00104, 0.90)),
+        "t34": ((755, 0.00104, 0.45), (1510, 0.00104, 0.90)),
+    }[profile]
+    assert str(config["bl0937_beken"]["sensor_id"]) == "energy_monitor"
+    check_bl0937(config, october if legacy else current, 10 if profile == "usb-cb2s" else 30)
+
+
+def check_bl0937(config, calibration, interval):
+    divider, resistor, multiplier = calibration
+    assert config["esphome"]["min_version"] == "2026.10.0"
+    meter = entity(config, "sensor", "energy_monitor")
+    assert meter["model"] == "BL0937" and meter["platform"] == "hlw8012"
+    assert meter["cf_pin"]["inverted"] and meter["cf1_pin"]["inverted"]
+    assert meter["voltage_divider"] == divider and meter["current_resistor"] == resistor
+    current_filter, = meter["current"]["filters"]
+    assert current_filter["multiply"] == multiplier
+    assert meter["update_interval"].total_milliseconds == interval * 1000
+
+
 def check_vevor(config, substitutions):
     centre = int(cv.frequency(substitutions.get("weather_station_frequency", "868.350MHz")))
     radio = entity(config, "sx127x", "radio_transceiver")
@@ -455,6 +482,11 @@ def check(config, contract, substitutions):
         return
     if contract == "socket-cycle":
         check_cycles(config, {"relay": "Reboot Socket"})
+        check_socket_meter(config)
+        return
+    if contract == "bl0937-defaults":
+        assert "bl0937_beken" not in config
+        check_bl0937(config, (775, 0.00104, 1), 30)
         return
     if contract == "dry-relay-cycle-only":
         check_cycles(config, {"relay_1": "Reboot Relay 1"}, {"relay_1": 9000})

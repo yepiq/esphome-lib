@@ -31,7 +31,11 @@ packages:
         cf_pin: GPIO24
         cf1_pin: GPIO26
         sel_pin: GPIO8
-        voltage_divider: 830
-        current_resistor: 0.00158 ohm
-        current_multiply: 1
+        voltage_divider: 1750
+        current_resistor: 0.00150 ohm
+        current_multiply: 0.855
+        beken_pre_2026_11:
+          voltage_divider: 860
+          current_resistor: 0.00148 ohm
+          current_multiply: 0.44
         update_interval: 10s

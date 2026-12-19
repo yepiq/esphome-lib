@@ -194,11 +194,19 @@ twice causes collisions. They do not own relays or protection logic.
 
 | Module | `energy` fields and defaults |
 | --- | --- |
-| [BL0937](energy-monitoring-bl0937.yaml) | `cf_pin: GPIO6`, `cf1_pin: GPIO8`, `sel_pin: GPIO11`, `voltage_divider: 775`, `current_resistor: 0.00104 ohm`, `current_multiply: 1`, `update_interval: 30s`. |
+| [BL0937](energy-monitoring-bl0937.yaml) | `cf_pin: GPIO6`, `cf1_pin: GPIO8`, `sel_pin: GPIO11`, `voltage_divider: 775`, `current_resistor: 0.00104 ohm`, `current_multiply: 1`, `update_interval: 30s`. Optional `beken_pre_2026_11` is absent by default. |
 | [BL0942](energy-monitoring-bl0942.yaml) | `tx_pin: GPIO11`, `rx_pin: GPIO10`, `baud_rate: 4800`, `update_interval: 30s`. Creates its UART. |
 
 Calibration and pins in complete device packages can override module defaults. An `energy` object
 is not permission to change unmeasured electrical characteristics or to share an occupied UART.
+
+For Beken BL0937 profiles with both pulse inputs inverted, supply the ESPHome 2026.11+
+settings directly under `energy`. The old counter could count short pulses twice, with the
+effect varying by channel. Put the October `voltage_divider`, `current_multiply`
+and optional `current_resistor` under `energy.beken_pre_2026_11`. The
+[compatibility component](../../components/bl0937_beken/__init__.py) applies those values
+only on older builders. Omitting the resistor keeps the main value. See the
+[socket profiles](../../devices/README.md#tuya-socket-1pm) for the settings and their verification status.
 
 ## QWater Meters
 

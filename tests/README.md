@@ -98,6 +98,10 @@ The `relay-rtc-*` cases check optional switch restoration on Basic R4, a CB2S so
 valve alongside an unchanged light. Invalid storage, conflicting modes and local lights are
 rejected. The ordinary switch cases keep their original restore mode and cycle buttons.
 
+The five single-socket cases check BL0937 calibration on both sides of the 2026.11 Beken
+pulse counter change. V2 CB2S and T34 use predicted values pending hardware checks.
+`bl0937-defaults` checks that the standalone module retains its defaults without the opt-in.
+
 Shared-behavior cases cover both strip products, isolated relay groups and fan facades in one
 firmware, missing prerequisites, invalid group membership, both dehumidifier interfaces and all
 16 CT16 channels. Channel overrides exercise names, scaling, per-channel visibility and solar

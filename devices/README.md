@@ -58,6 +58,33 @@ The device uses the shared Home Assistant clock, `ha_time`, for Tuya MCU time. D
 requires you to provide another time component with that ID; the device cannot simply drop its
 time dependency. Its telemetry IDs and T1-M alarm IDs are unchanged across hardware profiles.
 
+## Tuya Socket 1PM
+
+All five packages select BL0937 calibration automatically. Keep the usual dashboard include
+and remove any temporary `energy_monitor` overrides used to compensate for the old defaults.
+Extra current filters multiply the package correction again.
+
+Arrows show the change from ESPHome 2026.10 to 2026.11 and later. A single value applies
+to both versions.
+
+| Profile | Voltage divider | Current resistor setting | Current multiplier | Hardware check |
+| --- | ---: | ---: | ---: | --- |
+| [CBU](tuya-socket-1pm-cbu.yaml) | 785 → 1570 | 0.00102 Ω | 0.45 → 0.90 | Lamp tested |
+| [USB CB2S](tuya-socket-1pm-usb-cb2s.yaml) | 860 → 1750 | 0.00148 → 0.00150 Ω | 0.44 → 0.855 | Lamp tested |
+| [V1 CB2S](tuya-socket-1pm-v1-cb2s.yaml) | 775 → 1550 | 0.00104 Ω | 0.453 → 0.906 | Lamp tested |
+| [V2 CB2S](tuya-socket-1pm-v2-cb2s.yaml) | 775 → 1550 | 0.00104 Ω | 0.45 → 0.90 | **Predicted, awaiting confirmation** |
+| [T34](tuya-socket-1pm-t34.yaml) | 755 → 1510 | 0.00104 Ω | 0.45 → 0.90 | **Predicted, awaiting confirmation** |
+
+With the same 60 W incandescent lamp, the three tested profiles counted about half as many
+power pulses per second on 2026.12.1 as on 2026.10.2. Both USB ports were empty during the
+USB socket test. This comparison checks consistency at one load, without establishing absolute
+accuracy or performance at higher loads.
+
+The V2 CB2S and T34 estimates assume the same pulse rate change and retain each socket's
+October divider and resistor setting as the baseline. Verify each profile with the same known
+load on both versions. Compare settled voltage, power and current separately because the
+current multiplier can vary by board.
+
 ## Tuya Strip 4PM
 
 The `cbu` and `t1u` profiles each provide four switched sockets, a switched USB supply and a BL0942
