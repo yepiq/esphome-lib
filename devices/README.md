@@ -391,6 +391,13 @@ connected at a time. UART data received while disconnected is discarded. The bri
 Telnet or RFC2217; clients cannot change baud rate remotely. ESPHome serial logging is disabled,
 but the ESP8266 ROM still transmits startup bytes on TX during reset.
 
+Set `tcp_idle_timeout: 5min` in your dashboard substitutions to release the single client slot
+after five minutes without a byte in either direction. The timer starts when the client connects
+and restarts with each transfer. Continuous serial traffic can keep the connection open.
+
+Omit `tcp_idle_timeout` or set it to `0s` (the default) to leave idle sessions open and keep
+the ESPHome 2026.10.0 minimum. Enabling the timeout requires ESPHome 2026.12.0 or later.
+
 ## Climate And Air Quality
 
 Pro Breeze, JUMMICO, SCHEEAIR Nova 100 and MT-29 need no product-specific include object for normal

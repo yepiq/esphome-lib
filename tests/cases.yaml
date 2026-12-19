@@ -14,7 +14,12 @@ cases:
     contract: serial-bridge
   - id: esp07-serial-bridge-overrides
     file: devices/esp07-serial-bridge.yaml
-    substitutions: {uart_baud_rate: 9600, tcp_port: 1234}
+    substitutions: {uart_baud_rate: 9600, tcp_port: 1234, tcp_idle_timeout: 0s}
+    contract: serial-bridge
+  - id: esp07-serial-bridge-timeout
+    file: devices/esp07-serial-bridge.yaml
+    substitutions: {uart_baud_rate: 9600, tcp_port: 1234, tcp_idle_timeout: 5min}
+    requires: 2026.12.0
     contract: serial-bridge
   - id: esp32-switch
     file: tests/fixtures/relay.yaml

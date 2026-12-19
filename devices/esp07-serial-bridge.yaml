@@ -7,9 +7,18 @@ substitutions:
   friendly_name: ESP-07 Serial Bridge
   uart_baud_rate: 115200
   tcp_port: 6638
+  tcp_idle_timeout: 0s
 
 packages:
   - !include ../packages/boards/espressif/esp07.yaml
+  # Older builders reject even a disabled timeout. Only opt in when requested.
+  - >-
+    ${ {} if tcp_idle_timeout == '0s' else {
+      'substitutions': {'esphome_requirements': [
+        {'source': 'uart_tcp.timeout', 'version': '2026.12.0'}
+      ]},
+      'uart_tcp': {'timeout': tcp_idle_timeout}
+    } }
 
 uart:
   id: serial_uart

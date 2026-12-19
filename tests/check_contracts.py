@@ -850,6 +850,14 @@ def check(config, contract, substitutions):
         assert config["esp8266"]["toolchain"] == "arduino"
         assert str(server["uart_id"]) == "serial_uart"
         assert server["port"] == int(substitutions.get("tcp_port", 6638))
+        timeout = substitutions.get("tcp_idle_timeout", "0s")
+        requested = timeout != "0s"
+        assert any(item["source"] == "uart_tcp.timeout" for item in requirements) == requested
+        assert config["esphome"]["min_version"] == ("2026.12.0" if requested else "2026.10.0")
+        if cv.Version.parse(__version__) >= cv.Version(2026, 12, 0):
+            assert server["timeout"] == cv.positive_time_period_milliseconds(timeout)
+        else:
+            assert "timeout" not in server
     elif contract.startswith("serial-logger-"):
         expected = {
             "serial-logger-esp07": (0, "UART0"),
