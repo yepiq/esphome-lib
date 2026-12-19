@@ -36,6 +36,9 @@ esphome:
 
 sx127x:
   - id: !extend radio_transceiver
+    # ESPHome 2026.12 reads the FIFO in bursts. At 8 MHz the LilyGO rejected
+    # every scheduled transmission. Keep the SPI clock separate from RF tuning.
+    data_rate: 1MHz
     auto_cal: true
     frequency: ${weather_station_frequency}
     modulation: FSK

@@ -551,6 +551,10 @@ radio protocol logic as appropriate. Do not add another board package to an appl
 
 ### Vevor receiver tuning
 
+Both Vevor profiles use a 1 MHz SPI clock between the ESP32 and the SX127x. This restored
+reception on a LilyGO running ESPHome 2026.12.1 after repeated checksum failures at 8 MHz.
+The SPI clock is independent of the station frequency and over-the-air bitrate.
+
 ESPHome 2026.12 and later provide two additional controls for the LilyGO and Heltec receivers.
 Older builders keep the fixed frequency. Both profiles use the existing `weather_station_frequency`
 as the centre frequency.

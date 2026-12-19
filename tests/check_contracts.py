@@ -64,6 +64,7 @@ def check_bl0937(config, calibration, interval):
 def check_vevor(config, substitutions):
     centre = int(cv.frequency(substitutions.get("weather_station_frequency", "868.350MHz")))
     radio = entity(config, "sx127x", "radio_transceiver")
+    assert radio["data_rate"] == 1_000_000
     assert radio["frequency"] == centre and radio["rx_start"]
     assert config["esphome"]["min_version"] == "2026.10.0"
     floors = [s for s in config["sensor"] if "noise_floor" in s]
