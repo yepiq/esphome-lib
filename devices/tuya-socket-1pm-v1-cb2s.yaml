@@ -11,18 +11,18 @@ packages:
         id: relay
         cycle_label: Socket
         entity: ${ entity | default({}) }
+        # V1 user_param_key labels GPIO7 as the relay and GPIO26 as the LED.
+        # GPIO26 alone switched the test lamp. Driving both pins hid the mismatch.
         power:
-          pin: GPIO7
+          pin: GPIO26
           inverted: false
         control:
           mode: local
-        indicator_led:
-          enabled: true
-          pin: GPIO26
-          inverted: false
+        # Physical presses pulled GPIO7 low. The recorded button pin (GPIO23)
+        # followed remote relay changes even when nobody touched the button.
         integrated_button:
           enabled: true
-          pin: GPIO23
+          pin: GPIO7
           inverted: true
   - !include
     file: ../packages/modules/energy-monitoring-bl0937.yaml
@@ -38,3 +38,20 @@ packages:
           voltage_divider: 775
           current_multiply: 0.453
         update_interval: 30s
+
+# GPIO23 reads low when the relay is on. Leaving it unconfigured kept the LED lit
+# with the relay off. An input pull-up lets the LED follow the relay without driving GPIO23.
+binary_sensor:
+  - platform: gpio
+    id: relay_indicator_sense
+    internal: true
+    pin: !include
+      file: ../packages/modules/pin.yaml
+      vars:
+        pin:
+          number: GPIO23
+          inverted: true
+          mode:
+            input: true
+            pullup: true
+    use_interrupt: false

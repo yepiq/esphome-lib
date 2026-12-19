@@ -85,6 +85,23 @@ October divider and resistor setting as the baseline. Verify each profile with t
 load on both versions. Compare settled voltage, power and current separately because the
 current multiplier can vary by board.
 
+### V1 CB2S wiring
+
+The [V1 socket template](tuya-socket-1pm-v1-cb2s.yaml) uses the wiring verified on the tested
+socket. The [stored `user_param_key`](../data-models/tuya/user-param-key/tuya-socket-1pm-v1-cb2s.json)
+is preserved for reference.
+
+| GPIO | Stored assignment | ESPHome configuration | Hardware check |
+| --- | --- | --- | --- |
+| 7 | Relay (`rl1_pin`) | Active-low button input | Only GPIO7 followed three physical presses with all eight pins configured as inputs. |
+| 26 | Network LED (`netled1_pin`) | Active-high relay output | Switching GPIO26 alone turned the 60 W lamp on and off. |
+| 23 | Button (`bt1_pin`) | Internal input with pull-up | GPIO23 read low when the relay was on and high when it was off, even during remote switching. |
+
+The earlier template drove GPIO7 and GPIO26 together, so remote switching worked despite the
+incorrect assignments. Reading GPIO23 as the button made relay changes look like button presses.
+Leaving GPIO23 unconfigured kept the LED lit with the relay off. With the pull-up enabled, the
+LED followed the load without a separate LED output. These observations apply to V1 only.
+
 ## Tuya Strip 4PM
 
 The `cbu` and `t1u` profiles each provide four switched sockets, a switched USB supply and a BL0942

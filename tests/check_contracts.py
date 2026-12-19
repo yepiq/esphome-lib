@@ -22,8 +22,20 @@ def enabled(value):
     return str(value).lower() == "true"
 
 
-def check_socket_meter(config):
+def check_socket(config):
     profile = config["esphome"]["name"].removeprefix("tuya-socket-1pm-")
+    if profile == "v1-cb2s":
+        assert ids(config, "output") == {"relay_power_output"}
+        relay = entity(config, "output", "relay_power_output")["pin"]
+        button = entity(config, "binary_sensor", "relay_integrated_button")["pin"]
+        indicator = entity(config, "binary_sensor", "relay_indicator_sense")
+        assert relay["number"] == 26 and not relay["inverted"]
+        assert button["number"] == 7 and button["inverted"] and button["mode"]["pullup"]
+        assert indicator["internal"] and indicator["pin"]["number"] == 23
+        mode = indicator["pin"]["mode"]
+        assert mode["input"] and mode["pullup"] and not mode["output"]
+        assert not any(key.startswith("on_") for key in indicator)
+
     legacy = cv.Version.parse(__version__) < cv.Version(2026, 11, 0)
     # Each pair is (divider, resistor, current multiplier) before and after 2026.11.
     october, current = {
@@ -482,7 +494,7 @@ def check(config, contract, substitutions):
         return
     if contract == "socket-cycle":
         check_cycles(config, {"relay": "Reboot Socket"})
-        check_socket_meter(config)
+        check_socket(config)
         return
     if contract == "bl0937-defaults":
         assert "bl0937_beken" not in config
