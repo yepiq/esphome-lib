@@ -43,7 +43,7 @@ def check_socket(config):
         "usb-cb2s": ((860, 0.00148, 0.44), (1750, 0.00150, 0.855)),
         "v1-cb2s": ((775, 0.00104, 0.453), (1550, 0.00104, 0.906)),
         "v2-cb2s": ((775, 0.00104, 0.45), (1550, 0.00104, 0.90)),
-        "t34": ((755, 0.00104, 0.45), (1510, 0.00104, 0.90)),
+        "t34": ((755, 0.00104, 0.432), (1510, 0.00104, 0.864)),
     }[profile]
     assert str(config["bl0937_beken"]["sensor_id"]) == "energy_monitor"
     check_bl0937(config, october if legacy else current, 10 if profile == "usb-cb2s" else 30)

@@ -73,17 +73,18 @@ to both versions.
 | [USB CB2S](tuya-socket-1pm-usb-cb2s.yaml) | 860 → 1750 | 0.00148 → 0.00150 Ω | 0.44 → 0.855 | Lamp tested |
 | [V1 CB2S](tuya-socket-1pm-v1-cb2s.yaml) | 775 → 1550 | 0.00104 Ω | 0.453 → 0.906 | Lamp tested |
 | [V2 CB2S](tuya-socket-1pm-v2-cb2s.yaml) | 775 → 1550 | 0.00104 Ω | 0.45 → 0.90 | **Predicted, awaiting confirmation** |
-| [T34](tuya-socket-1pm-t34.yaml) | 755 → 1510 | 0.00104 Ω | 0.45 → 0.90 | **Predicted, awaiting confirmation** |
+| [T34](tuya-socket-1pm-t34.yaml) | 755 → 1510 | 0.00104 Ω | 0.432 → 0.864 | Lamp tested |
 
-With the same 60 W incandescent lamp, the three tested profiles counted about half as many
+With a 60 W incandescent lamp, the four tested profiles counted about half as many
 power pulses per second on 2026.12.1 as on 2026.10.2. Both USB ports were empty during the
-USB socket test. This comparison checks consistency at one load, without establishing absolute
+USB socket test. We checked current against measured watts divided by measured volts for
+this resistive load. This checks consistency at one load without establishing absolute
 accuracy or performance at higher loads.
 
-The V2 CB2S and T34 estimates assume the same pulse rate change and retain each socket's
-October divider and resistor setting as the baseline. Verify each profile with the same known
-load on both versions. Compare settled voltage, power and current separately because the
-current multiplier can vary by board.
+The V2 CB2S estimate assumes the same pulse rate change and uses its October divider and
+resistor setting as the baseline. Verify it with the same known load on both versions.
+Compare settled voltage, power and current separately because the current multiplier can
+vary by board.
 
 ### V1 CB2S wiring
 
