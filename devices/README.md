@@ -60,9 +60,9 @@ time dependency. Its telemetry IDs and T1-M alarm IDs are unchanged across hardw
 
 ## Tuya Socket 1PM
 
-All five packages select BL0937 calibration automatically. Keep the usual dashboard include
-and remove any temporary `energy_monitor` overrides used to compensate for the old defaults.
-Extra current filters multiply the package correction again.
+All five packages select BL0937 calibration automatically. To use the package defaults,
+keep the usual dashboard include and remove temporary `energy_monitor` and
+`bl0937_beken` overrides from the dashboard.
 
 Arrows show the change from ESPHome 2026.10 to 2026.11 and later. A single value applies
 to both versions.
@@ -72,19 +72,19 @@ to both versions.
 | [CBU](tuya-socket-1pm-cbu.yaml) | 785 → 1570 | 0.00102 Ω | 0.45 → 0.90 | Lamp tested |
 | [USB CB2S](tuya-socket-1pm-usb-cb2s.yaml) | 860 → 1750 | 0.00148 → 0.00150 Ω | 0.44 → 0.855 | Lamp tested |
 | [V1 CB2S](tuya-socket-1pm-v1-cb2s.yaml) | 775 → 1550 | 0.00104 Ω | 0.453 → 0.906 | Lamp tested |
-| [V2 CB2S](tuya-socket-1pm-v2-cb2s.yaml) | 775 → 1550 | 0.00104 Ω | 0.45 → 0.90 | **Predicted, awaiting confirmation** |
+| [V2 CB2S](tuya-socket-1pm-v2-cb2s.yaml) | 750 → 1500 | 0.00101 Ω | 0.442125 → 0.88425 | Lamp tested |
 | [T34](tuya-socket-1pm-t34.yaml) | 755 → 1510 | 0.00104 Ω | 0.432 → 0.864 | Lamp tested |
 
-With a 60 W incandescent lamp, the four tested profiles counted about half as many
+With a 60 W incandescent lamp, all five profiles counted about half as many
 power pulses per second on 2026.12.1 as on 2026.10.2. Both USB ports were empty during the
 USB socket test. We checked current against measured watts divided by measured volts for
 this resistive load. This checks consistency at one load without establishing absolute
 accuracy or performance at higher loads.
 
-The V2 CB2S estimate assumes the same pulse rate change and uses its October divider and
-resistor setting as the baseline. Verify it with the same known load on both versions.
-Compare settled voltage, power and current separately because the current multiplier can
-vary by board.
+The V2 CB2S defaults come from one Logen Gold socket. A second unit on the same supply
+needed different settings. If you have an individual calibration, recheck all three readings
+after updating. An extra current filter multiplies the new default, so divide your target
+current multiplier by the package multiplier to get the extra factor.
 
 ### V1 CB2S wiring
 
