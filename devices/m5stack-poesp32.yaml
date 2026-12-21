@@ -7,7 +7,7 @@ packages:
     file: ../packages/boards/espressif/m5stack-core-esp32.yaml
     vars:
       esp32_advanced: >-
-        ${ dict({"flash_chip": "generic"}, **(esp32_advanced | default({}))) }
+        ${ dict({"flash_chip": "generic", "sram1_as_iram": true}, **(esp32_advanced | default({}))) }
       networking:
         mode: ethernet
         ethernet:
