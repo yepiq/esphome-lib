@@ -329,9 +329,18 @@ def check_dehumidifier(config):
                               "return !id(jummico_syncing_fan);" if jummico else "return !id(pb_syncing_fan);")
     assert len(running) == 1 and "const int want_speed" in running[0]["lambda"].value
     callbacks = {dp["sensor_datapoint"]: dp for dp in config["tuya"]["on_datapoint_update"]}
-    assert callbacks.keys() == ({1, 4, 19} if jummico else {1, 6, 8, 11})
+    assert callbacks.keys() == ({1, 4, 19} if jummico else {1, 4, 6, 8, 11})
     assert callbacks[1]["datapoint_type"] == "bool"
     assert callbacks[4 if jummico else 6]["datapoint_type"] == "enum"
+    if not jummico:
+        assert callbacks[4]["datapoint_type"] == "any"
+        target = entity(config, "number", "pb_target_humidity")
+        assert target["platform"] == "template" and target["name"] == "Target Humidity"
+        assert not target.get("internal") and target["device_class"] == "humidity"
+        assert (target["min_value"], target["max_value"], target["step"]) == (30, 80, 1)
+        assert target["unit_of_measurement"] == "%" and target["mode"] == "BOX"
+        assert not target["optimistic"] and target["update_interval"].total_milliseconds == 0xFFFFFFFF
+        assert entity(config, "interval", "pb_humidity_sync")["interval"].total_milliseconds == 250
     for label in ("Mode", "Countdown"):
         assert next(s for s in config["select"] if s["name"] == label)["entity_category"] == "config"
     assert next(s for s in config["switch"] if s["name"] == "Child Lock")["entity_category"] == "config"

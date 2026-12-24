@@ -9,8 +9,22 @@
 
 #define id(value) value
 #define ESP_LOGD(...) ((void) 0)
+#define ESP_LOGW(...) (++warnings)
 
 std::vector<std::string> writes;
+int warnings{0};
+uint32_t now{0};
+uint32_t millis() { return now; }
+
+namespace tuya {
+enum class TuyaDatapointType { RAW, INTEGER, ENUM };
+enum class TuyaInitState { INIT_DATAPOINT, INIT_DONE };
+struct TuyaDatapoint {
+  TuyaDatapointType type;
+  int value_int;
+  uint8_t value_enum;
+};
+}  // namespace tuya
 
 struct Switch {
   std::string label;
@@ -32,13 +46,21 @@ struct Number {
 } pb_fan_speed_dp;
 
 struct Tuya {
+  tuya::TuyaInitState init{tuya::TuyaInitState::INIT_DATAPOINT};
+  std::function<void()> initialized;
+  void add_on_initialized_callback(std::function<void()> callback) { initialized = callback; }
+  tuya::TuyaInitState get_init_state() const { return init; }
+  void force_set_integer_datapoint_value(uint8_t dp, uint32_t value) {
+    assert(dp == 4);
+    writes.push_back("pb-int:" + std::to_string(value));
+  }
   void set_enum_datapoint_value(uint8_t dp, uint8_t value) {
     assert(dp == 4);
     writes.push_back("j-speed:" + std::to_string(value));
   }
   void force_set_enum_datapoint_value(uint8_t dp, uint8_t value) {
-    assert(dp == 6);
-    writes.push_back("pb-speed:" + std::to_string(value));
+    assert(dp == 4 || dp == 6);
+    writes.push_back((dp == 4 ? "pb-enum:" : "pb-speed:") + std::to_string(value));
   }
 } jummico_tuya, pb_tuya;
 int jummico_fan_speed_dp{-1};
@@ -46,6 +68,38 @@ bool jummico_syncing_fan{false};
 bool pb_syncing_fan{false};
 int pb_mcu_power_state{-1};
 int pb_startup_speed{0};
+bool pb_humidity_ready{false}, pb_apply_humidity{false};
+tuya::TuyaDatapointType pb_dp4_type{};
+int pb_dp4_report{-1};
+
+struct Preference {
+  inline static std::optional<int> stored;
+  bool load(int *value) {
+    if (!stored) return false;
+    *value = *stored;
+    return true;
+  }
+  bool save(const int *value) { stored = *value; return true; }
+} pb_humidity_store;
+
+uint32_t fnv1_hash(const char *) { return 1; }
+struct Preferences {
+  template<typename T> Preference make_preference(uint32_t, bool in_flash) {
+    assert(in_flash);
+    return {};
+  }
+} preferences;
+auto *global_preferences = &preferences;
+
+struct Target {
+  float state{NAN};
+  bool has_state() const { return !std::isnan(state); }
+  void publish_state(float x) { state = x; PB_SAVE_BODY }
+  std::optional<float> load() { PB_LOAD_BODY }
+  void update() {
+    if (auto value = load()) publish_state(*value);
+  }
+} pb_target_humidity;
 
 struct Fan {
   bool state{false};
@@ -78,10 +132,144 @@ void pb_control(const Fan::Call &x) { PB_CONTROL_BODY }
 void pb_command(Fan *x) { PB_COMMAND_BODY }
 void jummico_command(Fan *x) { JUMMICO_COMMAND_BODY }
 void pb_power_update(bool x) { PB_DP1_BODY }
+void pb_humidity_update(tuya::TuyaDatapoint x) { PB_DP4_BODY }
+void pb_boot() { PB_BOOT_BODY }
+void pb_ready() { PB_READY_BODY }
+void pb_set_target(float x) { PB_SET_BODY }
+// A new firmware boot has fresh static variables in the interval callback.
+template<int Boot> void pb_tick() { PB_SYNC_BODY }
 void pb_speed_update(uint8_t x) { PB_DP6_BODY }
 void pb_swing_update(bool x) { PB_DP8_BODY }
 void jummico_power_update(bool x) { JUMMICO_DP1_BODY }
 void jummico_speed_update(uint8_t x) { JUMMICO_DP4_BODY }
+
+void test_humidity() {
+  using Type = tuya::TuyaDatapointType;
+  auto report = [](int v) { pb_humidity_update({Type::INTEGER, v, 0}); };
+  auto tick = pb_tick<1>;
+  writes.clear();
+  pb_apply_humidity = false;
+  pb_boot();
+  assert(!pb_target_humidity.has_state());
+  pb_humidity_store.stored = 99;
+  assert(!pb_target_humidity.load());
+  pb_tuya.init = tuya::TuyaInitState::INIT_DONE;
+  pb_tuya.initialized();
+  pb_power_update(false);
+  pb_ready();
+  pb_humidity_update({Type::RAW, 45, 45});
+  for (int v : {0, 29, 81}) report(v);
+  tick();
+  assert(!pb_target_humidity.has_state() && writes.empty());
+  report(55);
+  tick();
+  assert(pb_target_humidity.state == 55 && pb_humidity_store.stored == 55);
+
+  pb_set_target(30);
+  for (int i = 0; i < 5; ++i) {
+    now += 15000;
+    report(50);
+    pb_power_update(false);
+    tick();
+    assert(pb_target_humidity.state == 30 && pb_humidity_store.stored == 30 && writes.empty());
+  }
+
+  // DP1 and DP4 in either order. Ignore the startup default until the write is confirmed.
+  pb_power_update(true);
+  report(50);
+  tick();
+  assert(writes == std::vector<std::string>{"pb-int:30"});
+  writes.clear();
+  now += 15000;
+  report(50);
+  tick();
+  assert(pb_target_humidity.state == 30 && writes.empty());
+  report(30);
+  tick();
+  now += 16000;
+  pb_power_update(true);
+  tick();
+  assert(writes.empty());
+  for (int panel : {45, 50, 80}) {
+    report(panel);
+    tick();
+    assert(pb_target_humidity.state == panel && pb_humidity_store.stored == panel && writes.empty());
+  }
+  report(50);
+  pb_power_update(false);
+  tick();
+  assert(pb_target_humidity.state == 80 && writes.empty());
+  report(80);
+  pb_power_update(true);
+  tick();
+  assert(writes == std::vector<std::string>{"pb-int:80"});
+  writes.clear();
+
+  // A new command supersedes an unconfirmed one. Stopping cancels its retries.
+  pb_set_target(37);
+  tick();
+  assert(writes == std::vector<std::string>{"pb-int:37"});
+  writes.clear();
+  pb_power_update(false);
+  now += 20000;
+  tick();
+  assert(writes.empty() && pb_humidity_store.stored == 37);
+
+  // Reboot with a running MCU. Wait for readiness and the actual DP4 encoding.
+  tick = pb_tick<2>;
+  pb_humidity_ready = pb_apply_humidity = false;
+  pb_target_humidity.state = NAN;
+  pb_boot();
+  assert(pb_target_humidity.state == 37);
+  pb_tuya.initialized();
+  pb_power_update(true);
+  tick();
+  pb_ready();
+  tick();
+  assert(writes.empty());
+  pb_humidity_update({Type::ENUM, 0, 50});
+  now = UINT32_MAX - 1000;
+  tick();
+  assert(writes == std::vector<std::string>{"pb-enum:37"});
+  for (int i = 0; i < 6; ++i) {
+    now += 16000;
+    pb_power_update(true);
+    pb_humidity_update({Type::ENUM, 0, 50});
+    tick();
+  }
+  assert(writes == (std::vector<std::string>{"pb-enum:37", "pb-enum:37", "pb-enum:37"}));
+  assert(warnings == 1 && pb_target_humidity.state == 37 && pb_humidity_store.stored == 37);
+  pb_humidity_update({Type::ENUM, 0, 40});
+  tick();
+  assert(pb_target_humidity.state == 40 && pb_humidity_store.stored == 40 && writes.size() == 3);
+
+  // An MCU-only restart invalidates the last ON report. The initial DP4
+  // must neither overwrite the saved target nor trigger a write before DP1.
+  writes.clear();
+  pb_tuya.initialized();
+  report(50);
+  tick();
+  pb_ready();
+  tick();
+  pb_power_update(false);
+  tick();
+  assert(writes.empty() && pb_target_humidity.state == 40);
+  pb_power_update(true);
+  tick();
+  assert(writes == std::vector<std::string>{"pb-int:40"});
+  report(40);
+  tick();
+  pb_set_target(30);
+  tick();
+  for (int i = 0; i < 3; ++i) {
+    now += 16000;
+    tick();
+  }
+  report(50);  // First reply after a complete timeout is not a panel edit.
+  tick();
+  assert(warnings == 2 && pb_humidity_store.stored == 30 && writes.size() == 4);
+  std::cout << "PASS Pro Breeze target humidity synchronization\n";
+}
 
 int main() {
   pb_fan.control_callback = pb_control;
@@ -245,4 +433,5 @@ int main() {
   off.perform();
   assert(pb_startup_speed == 0);
   std::cout << "PASS " << cases << " fan command combinations and MCU feedback checks\n";
+  test_humidity();
 }

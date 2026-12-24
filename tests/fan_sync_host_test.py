@@ -30,6 +30,8 @@ def actions(nodes):
                           f"else {{ {actions(branch.get('else', []))} }}")
         elif "lambda" in node:
             result.append(f"[&]() {{ {node['lambda'].value} }}();")
+        elif "component.update" in node:
+            result.append(f"id({node['component.update']['id']}).update();")
         else:
             for state in ("on", "off"):
                 if f"switch.turn_{state}" in node:
@@ -49,7 +51,7 @@ def main():
         os.environ["ESPHOME_DATA_DIR"] = str(Path(temporary) / "cache")
         source = (ROOT / "tests/fan_sync_host_test.cpp").read_text()
         for device, prefix, datapoints in (
-            ("pro-breeze-dehumidifier", "pb", (1, 6, 8)),
+            ("pro-breeze-dehumidifier", "pb", (1, 4, 6, 8)),
             ("jummico-dehumidifier", "jummico", (1, 4)),
         ):
             CORE.reset()
@@ -60,6 +62,16 @@ def main():
             source = source.replace(f"{prefix.upper()}_COMMAND_BODY", actions(fan["on_state"][0]["then"]))
             if prefix == "pb":
                 source = source.replace("PB_CONTROL_BODY", actions(fan["on_control"][0]["then"]))
+                target = next(n for n in config["number"] if str(n["id"]) == "pb_target_humidity")
+                ready = next(s for s in config["script"] if str(s["id"]) == "tuya_ready")
+                sync = next(i for i in config["interval"] if str(i["id"]) == "pb_humidity_sync")
+                boot = next(b for b in config["esphome"]["on_boot"] if b["priority"] == 600)
+                source = source.replace("PB_BOOT_BODY", actions(boot["then"]))
+                source = source.replace("PB_READY_BODY", actions(ready["then"]))
+                source = source.replace("PB_SYNC_BODY", actions(sync["then"]))
+                source = source.replace("PB_LOAD_BODY", target["lambda"].value)
+                source = source.replace("PB_SAVE_BODY", actions(target["on_value"][0]["then"]))
+                source = source.replace("PB_SET_BODY", actions(target["set_action"]["then"]))
             for dp in datapoints:
                 callback = next(c for c in config["tuya"]["on_datapoint_update"] if c["sensor_datapoint"] == dp)
                 source = source.replace(f"{prefix.upper()}_DP{dp}_BODY", actions(callback["then"]))

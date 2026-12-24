@@ -75,17 +75,19 @@ esphome:
     name: yepiq.Pro_Breeze_Dehumidifier
     version: 0.9.0
   on_boot:
-    # Run late, after UART/Tuya is up, then force the MCU to our last saved value.
-    priority: -10
+    priority: 600
     then:
-      - if:
-          condition:
-            lambda: |-
-              return id(pb_target_humidity_saved) >= 30 && id(pb_target_humidity_saved) <= 80;
-          then:
-            - number.set:
-                id: pb_target_humidity
-                value: !lambda 'return (float) id(pb_target_humidity_saved);'
+      - lambda: |-
+          // Keep the wanted target in flash without changing other ESP8266 preferences.
+          id(pb_humidity_store) = global_preferences->make_preference<int>(fnv1_hash("pb_target_humidity"), true);
+          // Tuya calls this before parsing the initial report, even on an MCU-only restart.
+          id(pb_tuya).add_on_initialized_callback([] {
+            id(pb_humidity_ready) = false;
+            id(pb_mcu_power_state) = -1;
+            id(pb_dp4_type) = tuya::TuyaDatapointType::RAW;
+            id(pb_dp4_report) = -1;
+          });
+      - component.update: pb_target_humidity
 
 globals:
   - id: pb_startup_speed
@@ -103,10 +105,85 @@ globals:
     restore_value: false
     initial_value: 'false'
 
-  - id: pb_target_humidity_saved
+  - id: pb_humidity_store
+    type: ESPPreferenceObject
+
+  - id: pb_humidity_ready
+    type: bool
+
+  - id: pb_apply_humidity
+    type: bool
+
+  - id: pb_dp4_type
+    type: tuya::TuyaDatapointType
+
+  - id: pb_dp4_report
     type: int
-    restore_value: yes
-    initial_value: '50'
+    initial_value: '-1'
+
+script:
+  - id: !extend tuya_ready
+    then:
+      - lambda: |-
+          id(pb_humidity_ready) = true;
+          id(pb_apply_humidity) = true;
+
+interval:
+  # Process complete reports so DP1 and DP4 can arrive in either order.
+  - id: pb_humidity_sync
+    interval: 250ms
+    then:
+      - lambda: |-
+          static int previous = -1;
+          static int attempts = 0;
+          static uint32_t last_send = 0;
+          const int reported = id(pb_dp4_report);
+          id(pb_dp4_report) = -1;
+          const bool changed = reported >= 0 && previous >= 0 && reported != previous;
+          if (reported >= 0) previous = reported;
+
+          // First installation: seed the target from the appliance.
+          if (!id(pb_target_humidity).has_state() && reported >= 0) {
+            id(pb_target_humidity).publish_state(reported);
+          }
+          if (!id(pb_humidity_ready) || id(pb_tuya).get_init_state() != tuya::TuyaInitState::INIT_DONE ||
+              id(pb_mcu_power_state) != 1 || id(pb_dp4_type) == tuya::TuyaDatapointType::RAW ||
+              !id(pb_target_humidity).has_state()) {
+            attempts = 0;
+            return;
+          }
+
+          const int wanted = (int) id(pb_target_humidity).state;
+          if (id(pb_apply_humidity)) {
+            id(pb_apply_humidity) = false;
+            // Even a very late first reply is a baseline, not a panel change.
+            previous = -1;
+            attempts = 0;
+          } else if (attempts == 0) {
+            // Only a new panel setting can replace the target, including an intentional 50%.
+            if (changed && reported != wanted) id(pb_target_humidity).publish_state(reported);
+            return;
+          } else if (reported == wanted) {
+            ESP_LOGD("pb", "Target humidity confirmed: %d%%", wanted);
+            attempts = 0;
+            return;
+          } else if (millis() - last_send < 16000) {
+            return;
+          } else if (attempts >= 3) {
+            ESP_LOGW("pb", "Target humidity %d%% unconfirmed after %d attempts", wanted, attempts);
+            attempts = 0;
+            return;
+          }
+
+          // Allow a full status cycle for confirmation. Power-on can leave the Tuya cache stale.
+          ++attempts;
+          last_send = millis();
+          ESP_LOGD("pb", "Applying target humidity %d%% (attempt %d)", wanted, attempts);
+          if (id(pb_dp4_type) == tuya::TuyaDatapointType::INTEGER) {
+            id(pb_tuya).force_set_integer_datapoint_value(4, wanted);
+          } else {
+            id(pb_tuya).force_set_enum_datapoint_value(4, wanted);
+          }
 
 uart:
   id: tuya_uart
@@ -129,6 +206,7 @@ tuya:
             auto call = id(pb_fan).make_call();
             call.set_state(x);
             if (powering_on) {
+              id(pb_apply_humidity) = true;
               // Only a real off-to-on transition boots in Low, not every ON report.
               ESP_LOGD("pb", "Power-on transition: reflecting MCU startup speed Low");
               id(pb_fan_speed_dp).publish_state(1);
@@ -144,6 +222,22 @@ tuya:
               requested.set_speed(requested_speed);
               requested.perform();
             }
+
+    - sensor_datapoint: 4
+      datapoint_type: any
+      then:
+        - lambda: |-
+            int value;
+            if (x.type == tuya::TuyaDatapointType::INTEGER) {
+              value = x.value_int;
+            } else if (x.type == tuya::TuyaDatapointType::ENUM) {
+              value = x.value_enum;
+            } else {
+              return;
+            }
+            if (value < 30 || value > 80) return;
+            id(pb_dp4_type) = x.type;
+            id(pb_dp4_report) = value;
 
     - sensor_datapoint: 6
       datapoint_type: enum
@@ -290,11 +384,9 @@ select:
       24: 24h
 
 number:
-  - platform: tuya
-    tuya_id: pb_tuya
-    id: pb_target_humidity
+  - platform: template
     name: Target Humidity
-    number_datapoint: 4
+    id: pb_target_humidity
     unit_of_measurement: '%'
     device_class: humidity
     min_value: 30
@@ -302,14 +394,20 @@ number:
     step: 1
     mode: box
     icon: mdi:water-percent
+    update_interval: never
+    lambda: |-
+      int wanted;
+      if (id(pb_humidity_store).load(&wanted) && wanted >= 30 && wanted <= 80) return wanted;
+      return {};
+    set_action:
+      - lambda: |-
+          id(pb_target_humidity).publish_state(lroundf(x));
+          id(pb_apply_humidity) = true;
     on_value:
       then:
         - lambda: |-
-            if (isnan(x)) return;
-            int v = (int) lroundf(x / 5.0f) * 5;
-            if (v < 30) v = 30;
-            if (v > 80) v = 80;
-            id(pb_target_humidity_saved) = v;
+            const int wanted = (int) x;
+            if (!id(pb_humidity_store).save(&wanted)) ESP_LOGW("pb", "Could not save target humidity");
 
   - platform: tuya
     tuya_id: pb_tuya
