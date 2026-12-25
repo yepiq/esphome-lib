@@ -288,6 +288,21 @@ cases:
   - id: strip3x2
     file: devices/tuya-strip-3x2-cb2s.yaml
     contract: strip3x2
+  - id: strip3x2-selected
+    file: tests/fixtures/strip-channels.yaml
+    contract: strip3x2-selected
+  - id: strip4-roles
+    file: tests/fixtures/strip-channels.yaml
+    substitutions: {test_strip: 4pm, test_channels: '${ [1, 2, 3, 4, 5] }', test_role: light, relay5_name: USB}
+    contract: strip4-roles
+  - id: reject-strip-channel
+    file: tests/fixtures/strip-channels.yaml
+    substitutions: {test_channels: '${ [1, 5] }'}
+    reject: INVALID_STRIP_CHANNELS
+  - id: reject-strip-no-active-channels
+    file: tests/fixtures/strip-channels.yaml
+    substitutions: {test_channels: '${ [2] }'}
+    reject: INVALID_RELAY_GROUP
   - id: relay-groups
     file: tests/fixtures/relay-groups.yaml
     secrets: false

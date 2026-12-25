@@ -98,6 +98,12 @@ Core invariants:
   Supply channel objects by YAML alias to `relay-cycle-group.yaml` or `relay-group.yaml`.
   Only create the group button with two or more eligible channels. Keep physical master buttons
   and indicators independent of power-cycle membership.
+  When using `relay-group.yaml` with `channels`, exclude disabled entities from the master and
+  indicator because they have no POWER state or commands. Retain at least one enabled member.
+
+Both Tuya strips forward complete `relay_N_entity` objects. Use `enabled_channels` for channel
+selection, including USB as the last channel. Preserve `relayN_id` as the POWER prefix and
+`relayN_name` as the fallback entity name.
 
 Relay-control exposes `${rc.id}_primary_on`, `${rc.id}_primary_off`, and
 `${rc.id}_primary_toggle` scripts for physical inputs. Primary switch commands delegate directly to

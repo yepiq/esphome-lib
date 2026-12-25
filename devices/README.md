@@ -103,12 +103,59 @@ incorrect assignments. Reading GPIO23 as the button made relay changes look like
 Leaving GPIO23 unconfigured kept the LED lit with the relay off. With the pull-up enabled, the
 LED followed the load without a separate LED output. These observations apply to V1 only.
 
+## Tuya Strip Channels
+
+Both Tuya strips accept `enabled_channels` and a [relay-control entity](../packages/modules/README.md#relay-control)
+per channel under `vars`. All channels default to local switches.
+
+| Device | Socket channels | USB channel |
+| --- | --- | --- |
+| [3x2 CB2S](tuya-strip-3x2-cb2s.yaml) | 1 controls sockets 1–2, 2 controls 3–4, 3 controls 5–6 | 4 |
+| [4PM](#tuya-strip-4pm) | 1 through 4 individually | 5 |
+
+This 3x2 example uses just the first and third socket pairs.
+
+```yaml
+substitutions:
+  name: media-power-strip
+  friendly_name: Media Power Strip
+
+packages:
+  - url: https://github.com/yepiq/esphome-lib
+    ref: main
+    refresh: 0d
+    files:
+      - path: devices/tuya-strip-3x2-cb2s.yaml
+        vars:
+          enabled_channels: [1, 3]
+          relay_1_entity:
+            name: Media Player
+          relay_3_entity:
+            name: Serial Bridge
+```
+
+Omit `enabled_channels` to select all channels, including USB. Supply unique channel numbers
+and leave at least one entity enabled. Unselected channels and those with `enabled: false`
+retain only their GPIO outputs. The master button, status LED and reboot buttons skip them.
+Use `internal: true` to hide a channel while keeping it on the master button and status LED.
+
+Each `relay_N_entity` accepts `name`, `type` (`switch`, `light` or `valve`), `power_cycle` and the
+other relay-control settings. An explicit `name` overrides the legacy `relayN_name` substitution.
+The entity's `id` changes the ESPHome entity ID. Keep `relayN_id` for a custom prefix shared
+by the output, state and scripts.
+
+The 3x2 defaults for `relay1_id` through `relay4_id` are `socket_1_2`, `socket_3_4`,
+`socket_5_6` and `relay_usb`. The corresponding names are `Socket 1&2`, `Socket 3&4`,
+`Socket 5&6` and `Relay USB`.
+
 ## Tuya Strip 4PM
 
 The `cbu` and `t1u` profiles each provide four switched sockets, a switched USB supply and a BL0942
-energy monitor. Their physical button switches all five relays off when any is on, or all on when
-all are off. The status LED follows aggregate relay state. Each relay has a power-cycle
-button by default. `Reboot All Relays` cycles only active, participating outputs.
+energy monitor. The physical button turns all [enabled channels](#tuya-strip-channels) off
+when any is on, or all on when all are off. The status LED follows their aggregate state.
+`Reboot All Relays` cycles only active, participating outputs.
+
+This T1-U example enables all four sockets and leaves USB (channel 5) off.
 
 ```yaml
 substitutions:
@@ -124,6 +171,14 @@ packages:
         vars:
           power_strip:
             profile: t1u
+          enabled_channels: [1, 2, 3, 4]
+          relay_1_entity:
+            name: Desk Lamp
+            type: light
+          relay_2_entity:
+            name: Router
+            power_cycle:
+              delay: 10s
 ```
 
 The `power_strip` include object accepts `profile`, either `cbu` (default) or `t1u`.
@@ -257,11 +312,6 @@ ESPHome 2026.10 interprets the buffer as bytes on these LibreTiny devices. The n
 the previous pulse capacity. Multiply an existing custom pre-2026.10 buffer value by four to keep
 its former capacity; explicit values are passed through as bytes.
 
-The 3x2 strip uses substitutions `relay1_id` through `relay4_id` (defaults `socket_1_2`,
-`socket_3_4`, `socket_5_6`, `relay_usb`) and corresponding `relay1_name` through `relay4_name`.
-Defaults are `Socket 1&2`, `Socket 3&4`, `Socket 5&6`, `Relay USB`. Its physical button and status
-LED aggregate all four outputs. See the [4PM family](#tuya-strip-4pm) for the five-output model.
-
 ### Reboot Buttons
 
 Visible local switches get a `Reboot <name>` button automatically. Unnamed single relays use
@@ -285,7 +335,7 @@ another enabled role such as a light. The [power-cycle settings](../packages/mod
 apply to the local output even when control is detached.
 
 Use `relay_1_entity.power_cycle`, `relay_2_entity.power_cycle` and so on for dry relays and
-both strips. The strips accept only the `power_cycle` part of each object. Their last channel is USB.
+both [Tuya strips](#tuya-strip-channels). Their last channel is USB.
 KinCony and Waveshare use `relays.relay1.entity.power_cycle` inside the appliance object.
 When at least two channels participate, `Reboot All Relays` starts their cycles together.
 Opting out also removes the channel from this button. Physical master buttons keep their

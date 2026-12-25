@@ -1,0 +1,29 @@
+substitutions:
+  name: strip-channels
+  test_strip: 3x2-cb2s
+  test_channels: [1, 3]
+  test_role: switch
+
+packages:
+  - !include
+    file: ../../devices/tuya-strip-${test_strip}.yaml
+    vars:
+      power_strip:
+        profile: t1u
+      enabled_channels: ${test_channels}
+      relay_1_entity:
+        name: Android Box
+        type: ${test_role}
+      relay_2_entity:
+        enabled: false
+        power_cycle:
+          enabled: true
+      relay_3_entity:
+        name: Serial Bridge
+      relay_4_entity:
+        type: valve
+        device_class: water
+      relay_5_entity:
+        id: usb_supply
+        power_cycle:
+          delay: 8s

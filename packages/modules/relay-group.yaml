@@ -1,7 +1,16 @@
 # Aggregate POWER state and commands for relay-control members; no physical wiring.
 defaults:
   relay_group_id: ${relay_group.id}
-  relay_group_members: ${ relay_group.get("members", relay_group.get("channels", []) | map(attribute="id") | list) }
+  # Disabled entities have no POWER state or commands. Hidden and non-cycling ones still do.
+  relay_group_members: |-
+    <% set members = [] %>
+    <% for channel in relay_group.get('channels', []) %>
+      <% set enabled = channel.get('entity', {}).get('enabled', channel.get('default_enabled', true)) %>
+      <% if enabled | string | lower in ['true', 'yes', 'on', '1'] %>
+        <% do members.append(channel.id) %>
+      <% endif %>
+    <% endfor %>
+    ${ relay_group.get('members', members) }
   relay_group_state_id: ${ relay_group.get("state_id", relay_group_id ~ "_power_status") }
   relay_group_indicator_id: ${relay_group.indicator_id}
 

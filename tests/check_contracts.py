@@ -547,6 +547,30 @@ def check(config, contract, substitutions):
     if contract == "strip4":
         check_strip4(config, substitutions)
         return
+    if contract == "strip3x2-selected":
+        active = ["socket_1_2", "socket_5_6"]
+        for prefix, name in zip(active, ("Android Box", "Serial Bridge")):
+            assert entity(config, "switch", f"{prefix}_power_relay")["name"] == name
+        for prefix in ("socket_3_4", "relay_usb"):
+            assert f"{prefix}_power_output" in ids(config, "output")
+            assert f"{prefix}_power_state" not in ids(config, "binary_sensor")
+            assert f"{prefix}_power_relay" not in ids(config, "switch")
+        check_relay_group(config, "strip_power", active, "power_status", "status_led")
+        check_strip_cycles(config, active)
+        return
+    if contract == "strip4-roles":
+        assert config["bk72xx"]["board"] == "t1-u"
+        assert entity(config, "light", "socket_1_control_light")["name"] == "Android Box"
+        assert "socket_2_power_state" not in ids(config, "binary_sensor")
+        valve = entity(config, "valve", "socket_4_control_valve")
+        assert valve["name"] == "Socket 4" and valve["device_class"] == "water"
+        assert entity(config, "switch", "usb_supply")["name"] == "USB"
+        active = ["socket_1", "socket_3", "socket_4", "relay_usb"]
+        check_relay_group(config, "strip_power", active, "power_status", "status_led")
+        cycles = {"socket_3": "Reboot Serial Bridge", "relay_usb": "Reboot USB"}
+        check_cycles(config, cycles, {"relay_usb": 8000})
+        check_cycle_group(config, "strip_power", cycles)
+        return
     if contract == "strip3x2":
         assert config["bk72xx"]["board"] == "cb2s"
         relays = ["socket_1_2", "socket_3_4", "socket_5_6", "relay_usb"]

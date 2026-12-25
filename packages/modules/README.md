@@ -258,9 +258,10 @@ and a power-cycle button. A physical button can call `script.execute: sockets_to
 | `state_name` | Power Status | Aggregate entity name. |
 | `cycle_name` | Reboot All Relays | Power-cycle button name. |
 
-Every member of the indicator and toggle group needs POWER state and on/off scripts. Omit
-entities with `enabled: false`. Use `channels` to let a member opt out of power cycling while
-keeping it in the indicator and toggle group. The [4PM strip](../../devices/tuya-strip-4pm.yaml)
+Every member of the indicator and toggle group needs POWER state and on/off scripts. With
+`channels`, the group skips disabled entities automatically and requires at least one enabled
+member. Hidden entities and members that opt out of power cycling still participate in the
+indicator and toggle group. The [4PM strip](../../devices/tuya-strip-4pm.yaml)
 uses YAML anchors to reference each channel's settings once.
 
 For just the group button, include [`relay-cycle-group.yaml`](relay-cycle-group.yaml) with

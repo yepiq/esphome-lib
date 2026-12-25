@@ -42,17 +42,21 @@ substitutions:
   relay5_id: relay_usb
   relay5_name: Relay USB
 
+  strip_channels: ${ enabled_channels | default([1, 2, 3, 4, 5]) }
+
 packages:
+  - >-
+    ${ {} if strip_channels is sequence and strip_channels is not string and strip_channels is not mapping
+       and strip_channels | select('integer') | select('in', [1, 2, 3, 4, 5]) | unique | list | length == strip_channels | length
+       else {'INVALID_STRIP_CHANNELS': 'enabled_channels must contain unique channel numbers from 1 to 5'} }
   - !include ../packages/boards/tuya/${power_strip_board}.yaml
   - !include
     file: ../packages/modules/relay-control.yaml
     vars:
       rc: &relay1
         id: ${relay1_id}
-        entity:
-          type: switch
-          name: ${relay1_name}
-          power_cycle: ${ (relay_1_entity | default({})).get("power_cycle", {}) }
+        default_name: ${relay1_name}
+        entity: '${ relay_1_entity | default({}) if 1 in strip_channels else {"enabled": false} }'
         power:
           pin: ${relay1_pin}
           inverted: ${relay1_inverted}
@@ -63,10 +67,8 @@ packages:
     vars:
       rc: &relay2
         id: ${relay2_id}
-        entity:
-          type: switch
-          name: ${relay2_name}
-          power_cycle: ${ (relay_2_entity | default({})).get("power_cycle", {}) }
+        default_name: ${relay2_name}
+        entity: '${ relay_2_entity | default({}) if 2 in strip_channels else {"enabled": false} }'
         power:
           pin: ${relay2_pin}
           inverted: ${relay2_inverted}
@@ -77,10 +79,8 @@ packages:
     vars:
       rc: &relay3
         id: ${relay3_id}
-        entity:
-          type: switch
-          name: ${relay3_name}
-          power_cycle: ${ (relay_3_entity | default({})).get("power_cycle", {}) }
+        default_name: ${relay3_name}
+        entity: '${ relay_3_entity | default({}) if 3 in strip_channels else {"enabled": false} }'
         power:
           pin: ${relay3_pin}
           inverted: ${relay3_inverted}
@@ -91,10 +91,8 @@ packages:
     vars:
       rc: &relay4
         id: ${relay4_id}
-        entity:
-          type: switch
-          name: ${relay4_name}
-          power_cycle: ${ (relay_4_entity | default({})).get("power_cycle", {}) }
+        default_name: ${relay4_name}
+        entity: '${ relay_4_entity | default({}) if 4 in strip_channels else {"enabled": false} }'
         power:
           pin: ${relay4_pin}
           inverted: ${relay4_inverted}
@@ -105,10 +103,8 @@ packages:
     vars:
       rc: &relay5
         id: ${relay5_id}
-        entity:
-          type: switch
-          name: ${relay5_name}
-          power_cycle: ${ (relay_5_entity | default({})).get("power_cycle", {}) }
+        default_name: ${relay5_name}
+        entity: '${ relay_5_entity | default({}) if 5 in strip_channels else {"enabled": false} }'
         power:
           pin: ${relay5_pin}
           inverted: ${relay5_inverted}
