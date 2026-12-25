@@ -560,14 +560,57 @@ Protocol substitutions:
 
 ## wMBus
 
-Set `board_profile` to `heltec` (default) or `lilygo`, and include one meter profile per physical
-meter. Each `meter.id` must be unique. The eight-digit radio meter ID is not the HA entity ID.
+Set `board_profile` to match the [radio wiring](../packages/appliances/radio-transceiver/README.md#wiring-and-ownership).
+
+| `board_profile` | Receiver | Display |
+| --- | --- | --- |
+| `heltec` (default) | Heltec WiFi LoRa 32 V2 | OLED |
+| `lilygo` | LilyGO TTGO LoRa32 V2.1 | OLED |
+| `cc1101` | Configurable ESP32 and CC1101, defaults to ESP32-C3 with GDO0 on GPIO0 | None |
+| `esp32dev_cc1101` | Classic ESP32 DevKit with the RF fan wiring, GDO0 on GPIO26 | None |
+
+**For 868.95 MHz meters, use an 868 MHz CC1101 module and antenna.** Changing the frequency
+in firmware leaves a 433 MHz module's RF matching network unchanged. Both CC1101 profiles
+use GDO0 as the receive interrupt and leave GDO2 unused. The receiver firmware replaces fan control.
+
+For a receive-only test, use this dashboard configuration. The optional `cc1101` block shows
+the default wiring. Omit it for this exact board, or override individual fields. Use an ESP32
+[board package](../packages/boards/espressif) basename without `.yaml`. Changing the board
+alone keeps the same pins. Each pin accepts a GPIO name or a pin mapping.
+
+```yaml
+substitutions:
+  name: wmbus-cc1101
+  friendly_name: wMBus CC1101
+  board_profile: cc1101
+  log_level: DEBUG
+  cc1101:
+    board: esp32-c3-devkitm-1
+    pins:
+      clk: {number: GPIO2, ignore_strapping_warning: true}
+      mosi: GPIO3
+      miso: GPIO4
+      cs: GPIO1
+      gdo0: GPIO0
+
+packages:
+  - url: https://github.com/yepiq/esphome-lib
+    ref: main
+    refresh: 0d
+    files:
+      - devices/wmbus.yaml
+```
+
+DEBUG logs include frame contents and RSSI. Omit `log_level` to inherit the library default.
+
+For decoded readings, include one meter profile per physical meter. Each `meter.id` must be
+unique. The eight-digit radio meter ID is separate from the HA entity ID.
 
 ```yaml
 substitutions:
   name: water-radio
   friendly_name: Water Radio
-  board_profile: heltec
+  board_profile: cc1101
 
 packages:
   - url: https://github.com/yepiq/esphome-lib

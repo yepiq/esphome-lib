@@ -10,7 +10,8 @@ IDs are fixed. Complete [Vevor, wMBus and RF fan devices](../../../devices/READM
 | --- | --- | --- |
 | `heltec` (default) | Heltec WiFi LoRa 32 V2 / SX127x / OLED | `sx127x`, `wmbus`, `raw` RX only |
 | `lilygo` | LilyGO TTGO LoRa32 V2.1 / SX127x / OLED | `sx127x`, `wmbus`, `raw` TX/RX |
-| `esp32dev_cc1101` | ESP32 DevKit with external CC1101 | `raw` TX/RX only; no integrated OLED |
+| `esp32dev_cc1101` | ESP32 DevKit with external CC1101 | `wmbus`, `raw` TX/RX |
+| `cc1101` | Configurable ESP32 with external CC1101 (default ESP32-C3) | `wmbus` only |
 
 Heltec's DIO2 is input-only GPIO34. For raw reception set `raw.transmitter.enabled: false` and
 `raw.receiver.enabled: true`; raw transmission intentionally fails configuration. Unsupported
@@ -53,8 +54,10 @@ Pass a `radio` object under the include's `vars`:
 | --- | --- |
 | `profile` | `heltec`; physical wiring selection above. |
 | `driver` | `sx127x`; packet radio, wMBus or raw pulse I/O. |
-| `frequency` | `433.92MHz`; match hardware band and transmitter. |
-| `display.enabled` | true; ignored on the CC1101 profile without a display. |
+| `frequency` | `433.92MHz` for `raw` and `sx127x`. The external `wmbus` driver uses its own 868.95 MHz default. |
+| `display.enabled` | true. Both CC1101 profiles omit the OLED and status LED. |
+| `cc1101.board` | ESP32 package basename under [boards/espressif](../../boards/espressif), default `esp32-c3-devkitm-1`. Only for profile `cc1101`. |
+| `cc1101.pins` | Optional `clk`, `mosi`, `miso`, `cs` and `gdo0` GPIO names or mappings for profile `cc1101`. Omitted pins retain the C3 defaults below. |
 | `raw.transmitter.enabled` | true, for the raw driver. |
 | `raw.receiver.enabled` | false, for the raw driver. |
 | `raw.transmitter.non_blocking` | false. |
@@ -75,13 +78,14 @@ components and meter profiles, as demonstrated by the complete wMBus device.
 
 ## Wiring And Ownership
 
-| Signal | Heltec | LilyGO | ESP32 + CC1101 |
-| --- | --- | --- | --- |
-| SPI CLK / MOSI / MISO | GPIO5 / 27 / 19 | GPIO5 / 27 / 19 | GPIO18 / 23 / 19 |
-| Chip select | GPIO18 | GPIO18 | GPIO5 |
-| Reset | GPIO14 | GPIO23 | Not used |
-| Raw TX / RX | Not supported / GPIO34 | GPIO32 / GPIO32 | GPIO26 / GPIO25 |
-| OLED SDA / SCL | GPIO4 / GPIO15 | GPIO21 / GPIO22 | Not present |
+| Signal | Heltec | LilyGO | `esp32dev_cc1101` | `cc1101` defaults |
+| --- | --- | --- | --- | --- |
+| SPI CLK / MOSI / MISO | GPIO5 / 27 / 19 | GPIO5 / 27 / 19 | GPIO18 / 23 / 19 | GPIO2 / 3 / 4 |
+| Chip select | GPIO18 | GPIO18 | GPIO5 | GPIO1 |
+| Reset | GPIO14 | GPIO23 | Not used | Not used |
+| wMBus IRQ | GPIO35 | GPIO33 | GPIO26 (GDO0) | GPIO0 (GDO0) |
+| Raw TX / RX | Not supported / GPIO34 | GPIO32 / GPIO32 | GPIO26 / GPIO25 | Not supported |
+| OLED SDA / SCL | GPIO4 / GPIO15 | GPIO21 / GPIO22 | Not present | Not present |
 
 Use an appropriate 3.3 V supply and common ground for the external radio. Pin mappings do not
 establish antenna suitability, legal frequency/power settings or electrical isolation.

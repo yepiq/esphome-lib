@@ -9,7 +9,7 @@ defaults:
   radio_raw_transmitter: ${ radio_raw.get("transmitter", {}) }
   radio_raw_receiver: ${ radio_raw.get("receiver", {}) }
 
-  radio_profile: ${ radio.get("profile", "heltec") } # heltec | lilygo | esp32dev_cc1101
+  radio_profile: ${ radio.get("profile", "heltec") } # heltec | lilygo | esp32dev_cc1101 | cc1101
   radio_driver: ${ radio.get("driver", "sx127x") } # sx127x | wmbus | raw
   radio_frequency: ${ radio.get("frequency", "433.92MHz") }
   radio_display_enabled: ${ radio_display.get("enabled", true) }
@@ -19,16 +19,58 @@ defaults:
   radio_raw_after_transmit: ${ radio_raw_transmitter.get("after_transmit", "idle" if radio_profile == "esp32dev_cc1101" else "standby") }
   radio_raw_tx_on_complete: ${ radio_raw_transmitter.get("on_complete", []) }
 
-  radio_profile_supported: ${ radio_profile == "heltec" or radio_profile == "lilygo" or radio_profile == "esp32dev_cc1101" }
-  radio_driver_supported: ${ (radio_profile == "heltec" or radio_profile == "lilygo") and (radio_driver == "sx127x" or radio_driver == "wmbus" or radio_driver == "raw") or radio_profile == "esp32dev_cc1101" and radio_driver == "raw" }
-  radio_transceiver_type: ${ "cc1101" if radio_profile == "esp32dev_cc1101" else "sx127x" }
+  radio_cc1101: ${ radio.get("cc1101", {}) }
+  radio_cc1101_board: ${ radio_cc1101.get("board", "esp32-c3-devkitm-1") }
+  radio_cc1101_pins: ${ radio_cc1101.get("pins", {}) }
+  radio_cc1101_valid: >-
+    ${ radio_cc1101 is mapping and radio_cc1101_pins is mapping
+       and not (radio_cc1101 | reject('in', ['board', 'pins']) | list)
+       and not (radio_cc1101_pins | reject('in', ['clk', 'mosi', 'miso', 'cs', 'gdo0']) | list)
+       and (radio_profile == 'cc1101' or not radio_cc1101) }
 
-  radio_spi_clk_pin: '${ "INVALID_RADIO_PROFILE_OR_DRIVER" if not radio_profile_supported or not radio_driver_supported else "GPIO18" if radio_profile == "esp32dev_cc1101" else {"number": "GPIO5", "ignore_strapping_warning": true} }'
-  radio_spi_mosi_pin: ${ "GPIO23" if radio_profile == "esp32dev_cc1101" else "GPIO27" }
-  radio_spi_miso_pin: GPIO19
-  radio_cs_pin: '${ {"number": "GPIO5", "ignore_strapping_warning": true} if radio_profile == "esp32dev_cc1101" else "GPIO18" }'
-  radio_reset_pin: ${ "GPIO14" if radio_profile == "heltec" else "GPIO23" }
-  radio_irq_pin: ${ "GPIO35" if radio_profile == "heltec" else "GPIO33" }
+  radio_wiring:
+    heltec:
+      clk: {number: GPIO5, ignore_strapping_warning: true}
+      mosi: GPIO27
+      miso: GPIO19
+      cs: GPIO18
+      reset: GPIO14
+      irq: GPIO35
+    lilygo:
+      clk: {number: GPIO5, ignore_strapping_warning: true}
+      mosi: GPIO27
+      miso: GPIO19
+      cs: GPIO18
+      reset: GPIO23
+      irq: GPIO33
+    esp32dev_cc1101:
+      clk: GPIO18
+      mosi: GPIO23
+      miso: GPIO19
+      cs: {number: GPIO5, ignore_strapping_warning: true}
+      irq: GPIO26 # GDO0
+    cc1101:
+      clk: '${ radio_cc1101_pins.get("clk", {"number": "GPIO2", "ignore_strapping_warning": true}) }'
+      mosi: ${ radio_cc1101_pins.get("mosi", "GPIO3") }
+      miso: ${ radio_cc1101_pins.get("miso", "GPIO4") }
+      cs: ${ radio_cc1101_pins.get("cs", "GPIO1") }
+      irq: ${ radio_cc1101_pins.get("gdo0", "GPIO0") }
+
+  radio_pins: ${ radio_wiring.get(radio_profile, {}) }
+  radio_integrated: ${ radio_profile in ['heltec', 'lilygo'] }
+  radio_profile_supported: ${ radio_profile in radio_wiring }
+  radio_driver_supported: >-
+    ${ radio_driver == 'wmbus'
+       or (radio_driver == 'raw' and radio_profile != 'cc1101')
+       or (radio_driver == 'sx127x' and radio_integrated) }
+  radio_transceiver_type: ${ "sx127x" if radio_integrated else "cc1101" }
+
+  radio_spi_clk_pin: ${ radio_pins.clk if radio_profile_supported and radio_driver_supported else "INVALID_RADIO_PROFILE_OR_DRIVER" }
+  radio_spi_mosi_pin: ${ radio_pins.get("mosi") }
+  radio_spi_miso_pin: ${ radio_pins.get("miso") }
+  radio_cs_pin: ${ radio_pins.get("cs") }
+  radio_reset_pin: ${ radio_pins.get("reset") }
+  radio_irq_pin: ${ radio_pins.get("irq") }
   radio_dio0_pin: GPIO26
   radio_raw_tx_pin: '${ {"number": "GPIO26"} if radio_profile == "esp32dev_cc1101" else {"number": "RAW_TX_UNSUPPORTED_ON_HELTEC"} if radio_profile == "heltec" else {"number": "GPIO32", "allow_other_uses": true} if radio_raw_receiver_enabled else {"number": "GPIO32"} }'
   radio_raw_rx_pin: '${ {"number": "GPIO25"} if radio_profile == "esp32dev_cc1101" else {"number": "GPIO34"} if radio_profile == "heltec" else {"number": "GPIO32", "allow_other_uses": true} if radio_raw_transmitter_enabled else {"number": "GPIO32"} }'
@@ -38,6 +80,7 @@ defaults:
   radio_i2c_scl_strapping: ${ radio_profile == "heltec" }
 
 packages:
+  - '${ {} if radio_cc1101_valid else {"INVALID_CC1101_CONFIGURATION": "Use board and pins (clk, mosi, miso, cs, gdo0) with the cc1101 profile"} }'
   - !include
     file: radio-transceiver/INVALID_RADIO_PROFILE_OR_DRIVER.yaml
     condition: ${ not radio_profile_supported or not radio_driver_supported }
@@ -51,14 +94,17 @@ packages:
     file: ../boards/espressif/esp32dev.yaml
     condition: ${ radio_profile == 'esp32dev_cc1101' }
   - !include
+    file: ../boards/espressif/${radio_cc1101_board}.yaml
+    condition: ${ radio_profile == 'cc1101' }
+  - !include
     file: radio-transceiver/heltec-outputs.yaml
     condition: ${ radio_profile == 'heltec' }
   - !include
     file: radio-transceiver/status-led.yaml
-    condition: ${ radio_profile_supported and radio_profile != 'esp32dev_cc1101' }
+    condition: ${ radio_integrated }
   - !include
     file: ../modules/radio/driver.yaml
     condition: ${ radio_profile_supported and radio_driver_supported }
   - !include
     file: ../modules/radio/display.yaml
-    condition: ${ radio_profile_supported and radio_display_enabled and radio_profile != 'esp32dev_cc1101' }
+    condition: ${ radio_integrated and radio_display_enabled }

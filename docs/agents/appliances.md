@@ -17,6 +17,7 @@ smaller capability-oriented API; do not use one merely to regroup a few componen
 - `heltec`: Heltec WiFi LoRa 32 V2 with its integrated SX127x radio and OLED
 - `lilygo`: LilyGO TTGO LoRa32 V2.1 with its integrated SX127x radio and OLED
 - `esp32dev_cc1101`: ESP32 DevKit with the library's standard external CC1101 wiring
+- `cc1101`: configurable ESP32 with external CC1101 for wMBus, defaulting to ESP32-C3
 
 Its public API separates the physical profile from the ESPHome driver:
 
@@ -26,7 +27,7 @@ packages:
     file: ../packages/appliances/radio-transceiver.yaml
     vars:
       radio:
-        profile: lilygo # heltec | lilygo | esp32dev_cc1101
+        profile: lilygo # heltec | lilygo | esp32dev_cc1101 | cc1101
         driver: raw # sx127x | wmbus | raw
         frequency: 433.92MHz
         display:
@@ -41,7 +42,12 @@ packages:
 The `sx127x` and `wmbus` drivers are supported by both integrated-radio profiles. Raw TX and RX are
 supported by `lilygo` and `esp32dev_cc1101`. Heltec routes SX127x DIO2 to input-only GPIO34, so its
 `raw` driver supports RX only; enabling its raw transmitter intentionally fails validation.
-`esp32dev_cc1101` is a raw-radio profile and has no integrated display. Unsupported profile/driver
+Both CC1101 profiles support headless wMBus reception using GDO0 (GPIO26 on ESP32 DevKit,
+GPIO0 by default on ESP32-C3) with no reset pin, OLED or status LED. Only the configurable
+`cc1101` profile accepts `radio.cc1101.board` (an ESP32 board package basename) and
+`radio.cc1101.pins` (`clk`, `mosi`, `miso`, `cs`, `gdo0`). The wMBus device forwards the
+`cc1101` substitution. Keep per-pin defaults in the appliance and reject misspelled fields.
+Keep the wMBus frequency independent of the raw driver's 433.92 MHz default. Unsupported profile/driver
 combinations must fail configuration rather than silently selecting another hardware target.
 
 The appliance owns the board target, SPI bus, transceiver wiring, optional raw transmitter/receiver,

@@ -1,8 +1,12 @@
-wmbus_radio:
-  - id: radio_transceiver
+defaults:
+  _wmbus_radio:
+    id: radio_transceiver
     radio_id: radio_transceiver_hardware
     spi_id: radio_spi
-    radio_type: SX1276
+    radio_type: ${ "CC1101" if radio_transceiver_type == "cc1101" else "SX1276" }
     cs_pin: ${radio_cs_pin}
-    reset_pin: ${radio_reset_pin}
     irq_pin: ${radio_irq_pin}
+
+# The CC1101 resets over SPI and uses GDO0 for interrupts.
+wmbus_radio:
+  - ${ _wmbus_radio if radio_transceiver_type == "cc1101" else dict(_wmbus_radio, reset_pin=radio_reset_pin) }

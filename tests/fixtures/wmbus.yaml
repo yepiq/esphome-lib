@@ -1,0 +1,25 @@
+substitutions:
+  name: test-wmbus
+  board_profile: cc1101
+  test_wiring: custom
+  wiring:
+    custom:
+      board: esp32-s3-devkitc-1
+      pins:
+        clk: GPIO12
+        mosi: GPIO11
+        miso: GPIO13
+        cs: {number: GPIO10}
+        gdo0: GPIO9
+    partial:
+      pins:
+        gdo0: GPIO6
+    typo:
+      pins:
+        gd00: GPIO6
+    missing_board:
+      board: unsupported-esp32
+  cc1101: ${ wiring[test_wiring] }
+
+packages:
+  - !include ../../devices/wmbus.yaml

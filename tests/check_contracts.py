@@ -61,6 +61,39 @@ def check_bl0937(config, calibration, interval):
     assert meter["update_interval"].total_milliseconds == interval * 1000
 
 
+def check_wmbus(config, substitutions):
+    profile = substitutions.get("test_wiring", substitutions.get("board_profile", "heltec"))
+    board, clk, mosi, miso, cs, irq, reset = {
+        "cc1101": ("esp32-c3-devkitm-1", 2, 3, 4, 1, 0, None),
+        "custom": ("esp32-s3-devkitc-1", 12, 11, 13, 10, 9, None),
+        "partial": ("esp32-c3-devkitm-1", 2, 3, 4, 1, 6, None),
+        "esp32dev_cc1101": ("esp32dev", 18, 23, 19, 5, 26, None),
+        "heltec": ("heltec_wifi_lora_32_V2", 5, 27, 19, 18, 35, 14),
+        "lilygo": ("ttgo-lora32-v21", 5, 27, 19, 18, 33, 23),
+    }[profile]
+    assert config["esp32"]["board"] == board
+    spi = entity(config, "spi", "radio_spi")
+    assert (spi["clk_pin"]["number"], spi["mosi_pin"]["number"], spi["miso_pin"]["number"]) == (clk, mosi, miso)
+    radio = entity(config, "wmbus_radio", "radio_transceiver")
+    assert str(radio["spi_id"]) == "radio_spi"
+    assert radio["frequency"] == 868950000
+    assert radio["cs_pin"]["number"] == cs and radio["irq_pin"]["number"] == irq
+    actions = [action for trigger in radio["on_frame"] for action in trigger["then"]]
+    assert any("logger.log" in action for action in actions)
+    if reset is None:
+        assert radio["radio_type"] == "CC1101" and "reset_pin" not in radio
+        assert not {"display", "font", "i2c", "cc1101", "remote_transmitter", "remote_receiver"} & config.keys()
+        assert "radio_status_led" not in ids(config, "output")
+        assert "wmbus_frame_count" not in ids(config, "globals")
+        assert len(actions) == 1
+    else:
+        assert radio["radio_type"] == "SX1276" and radio["reset_pin"]["number"] == reset
+        assert "lambda" in entity(config, "display", "radio_display")
+        assert "radio_status_led" in ids(config, "output")
+        assert "wmbus_frame_count" in ids(config, "globals")
+        assert any("repeat" in action for action in actions)
+
+
 def check_vevor(config, substitutions):
     centre = int(cv.frequency(substitutions.get("weather_station_frequency", "868.350MHz")))
     radio = entity(config, "sx127x", "radio_transceiver")
@@ -810,6 +843,8 @@ def check(config, contract, substitutions):
             check_master(action, prefixes)
     elif contract == "radio-frequency":
         assert entity(config, "sx127x", "radio_transceiver")["frequency"] == 868350000
+    elif contract == "wmbus":
+        check_wmbus(config, substitutions)
     elif contract == "vevor":
         check_vevor(config, substitutions)
     elif contract in ("lcd-backlight", "lcd-backlight-custom"):

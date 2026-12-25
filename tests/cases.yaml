@@ -436,6 +436,29 @@ cases:
   - id: radio-frequency
     file: tests/fixtures/radio.yaml
     contract: radio-frequency
+  - id: wmbus-cc1101
+    file: devices/wmbus.yaml
+    substitutions: {board_profile: cc1101}
+    contract: wmbus
+  - id: wmbus-custom
+    file: tests/fixtures/wmbus.yaml
+    substitutions: {test_wiring: custom}
+    contract: wmbus
+  - id: wmbus-partial
+    file: tests/fixtures/wmbus.yaml
+    substitutions: {test_wiring: partial}
+    contract: wmbus
+  - id: wmbus-esp32dev
+    file: devices/wmbus.yaml
+    substitutions: {board_profile: esp32dev_cc1101}
+    contract: wmbus
+  - id: wmbus-heltec
+    file: devices/wmbus.yaml
+    contract: wmbus
+  - id: wmbus-lilygo
+    file: devices/wmbus.yaml
+    substitutions: {board_profile: lilygo}
+    contract: wmbus
   - id: vevor-lilygo
     file: devices/vevor-7-in-1.yaml
     local_components: [sx127x_tuning]
@@ -789,6 +812,18 @@ cases:
     file: tests/fixtures/radio.yaml
     substitutions: {profile: unsupported}
     reject: INVALID_RADIO_PROFILE_OR_DRIVER
+  - id: reject-radio-cc1101-raw
+    file: tests/fixtures/radio.yaml
+    substitutions: {profile: cc1101, driver: raw}
+    reject: INVALID_RADIO_PROFILE_OR_DRIVER
+  - id: reject-wmbus-pin-typo
+    file: tests/fixtures/wmbus.yaml
+    substitutions: {test_wiring: typo}
+    reject: INVALID_CC1101_CONFIGURATION
+  - id: reject-wmbus-board
+    file: tests/fixtures/wmbus.yaml
+    substitutions: {test_wiring: missing_board}
+    reject: unsupported-esp32.yaml
   - id: reject-pin-schema
     file: tests/fixtures/pins.yaml
     substitutions: {pin_schema: unsupported}
