@@ -914,6 +914,22 @@ def check(config, contract, substitutions):
             assert config["tuya"]["force_time_sync"] is True
         else:
             assert "force_time_sync" not in config["tuya"]
+        weather = substitutions.get("weather_entity")
+        temp = substitutions.get("weather_temperature_entity")
+        humidity = substitutions.get("weather_humidity_entity")
+        for domain, key, source, attribute in (
+            ("text_sensor", "weather_condition", weather, None),
+            ("text_sensor", "outdoor_unit", temp or weather, "unit_of_measurement" if temp else "temperature_unit"),
+            ("sensor", "outdoor_temperature", temp or weather, None if temp else "temperature"),
+            ("sensor", "outdoor_humidity", humidity or weather, None if humidity else "humidity"),
+        ):
+            name = f"thermostat_{key}"
+            if not weather:
+                assert name not in ids(config, domain)
+                continue
+            item = entity(config, domain, name)
+            assert item["platform"] == "homeassistant" and item["internal"]
+            assert item["entity_id"] == source and item.get("attribute") == attribute
         settings = config["tuya_716_settings"]
         assert str(settings["tuya_id"]) == "thermostat_mcu"
         assert str(settings["uart_id"]) == "tuya_uart"

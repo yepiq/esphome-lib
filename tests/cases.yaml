@@ -8,6 +8,17 @@ cases:
     file: devices/tuya-thermostat-716.yaml
     contract: thermostat-716
     substitutions: {uart_tx_pin: GPIO11, uart_rx_pin: GPIO10, uart_baud_rate: 115200}
+  - id: thermostat-716-weather
+    file: devices/tuya-thermostat-716.yaml
+    contract: thermostat-716
+    substitutions: {weather_entity: weather.home}
+  - id: thermostat-716-weather-sensors
+    file: devices/tuya-thermostat-716.yaml
+    contract: thermostat-716
+    substitutions:
+      weather_entity: weather.home
+      weather_temperature_entity: sensor.outside_temperature
+      weather_humidity_entity: sensor.outside_humidity
   - id: kickstart-bk7231n-tuya
     file: kickstart/kickstart-bk7231n-tuya.yaml
     local_components: [bk72xx_ota_packaging]

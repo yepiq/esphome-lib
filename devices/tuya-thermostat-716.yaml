@@ -11,10 +11,47 @@ substitutions:
   uart_tx_pin: GPIO0
   uart_rx_pin: GPIO1
   uart_baud_rate: 38400
+  # Set weather_entity to an HA weather entity. Optional sensor overrides use their own states.
+  weather_entity: ''
+  weather_temperature_entity: ''
+  weather_humidity_entity: ''
+  thermostat_weather_package:
+    sensor:
+      - >-
+        ${ dict(platform="homeassistant", id="thermostat_outdoor_temperature", internal=true,
+                entity_id=weather_temperature_entity or weather_entity,
+                **({} if weather_temperature_entity else {"attribute": "temperature"})) }
+      - >-
+        ${ dict(platform="homeassistant", id="thermostat_outdoor_humidity", internal=true,
+                entity_id=weather_humidity_entity or weather_entity,
+                **({} if weather_humidity_entity else {"attribute": "humidity"})) }
+    text_sensor:
+      - platform: homeassistant
+        id: thermostat_weather_condition
+        internal: true
+        entity_id: ${weather_entity}
+      - platform: homeassistant
+        id: thermostat_outdoor_unit
+        internal: true
+        entity_id: ${ weather_temperature_entity or weather_entity }
+        attribute: ${ "unit_of_measurement" if weather_temperature_entity else "temperature_unit" }
+    interval:
+      - interval: 1s
+        then:
+          - if:
+              condition:
+                api.connected:
+                  state_subscription_only: true
+              then:
+                - lambda: |-
+                    id(thermostat_protocol).update_weather(
+                        id(thermostat_outdoor_temperature).state, id(thermostat_outdoor_unit).state,
+                        id(thermostat_outdoor_humidity).state, id(thermostat_weather_condition).state);
 
 packages:
   - !include ../packages/boards/beken/bk7231n-tuya.yaml
   - !include ../packages/modules/tuya-product.yaml
+  - ${ thermostat_weather_package if weather_entity else {} }
 
 # LibreTiny's default logger shares UART2 with the thermostat.
 logger:

@@ -78,7 +78,11 @@ struct UARTComponent {
   virtual void check_logger_conflict() {}
 };
 }
+static uint32_t now_ms = 0;
+uint32_t millis() { return now_ms; }
+#define ESP_LOGD(...) ((void) 0)
 #include "tuya_716_uart.h"
+#undef ESP_LOGD
 
 void check_uart() {
   using Bytes = std::vector<uint8_t>;
@@ -123,6 +127,9 @@ void check_uart() {
   receive(ack);
   assert(send(query) == query && !adapter.available());
   assert(send(control) == control);
+  wire.tx.clear();
+  adapter.update_weather(10, "°C", 85, "sunny");
+  assert(wire.tx.empty());
   tick(query);
   wire.rx = {0x55,0xaa,3,7,0,5,1,1,0,1,1,0x12};
   receive(Bytes(wire.rx));
@@ -131,6 +138,47 @@ void check_uart() {
   assert(send(control) == control);
   tick({});
   std::cout << "PASS thermostat UART startup, retries and control forwarding\n";
+
+  const Bytes poll{0x55,0xaa,3,0x34,0,0,0x36};
+  wire.rx = {0x55,0xaa,3};
+  assert(!adapter.available());
+  wire.rx.assign(poll.begin()+3, poll.end());
+  assert(!adapter.available());
+  adapter.update_weather(NAN, "°C", 85, "sunny");
+  adapter.update_weather(10, "°C", 101, "sunny");
+  adapter.update_weather(10, "", 85, "sunny");
+  adapter.update_weather(10, "°C", 85, "unavailable");
+  assert(wire.tx.empty());
+  adapter.update_weather(-3.6f, "°C", 85.2f, "snowy");
+  Bytes snow{0x55,0xaa,0,0x34,0,10,1,2,0xff,0xfc,2,1,85,3,1,4,0};
+  for (size_t i = 0; i < 16; ++i) snow.back() += snow[i];
+  assert(wire.tx == snow);
+  wire.tx.clear();
+  adapter.update_weather(24.8f, "°F", 85, "snowy");
+  assert(wire.tx.empty());
+  // An embedded poll in a longer frame, a nonempty 0x34 and a bad checksum must pass through.
+  Bytes pass{0x55,0xaa,3,7,0,7,0x55,0xaa,3,0x34,0,0,0x36,0x7c,
+             0x55,0xaa,3,0x34,0,1,4,0x3b,0x55,0xaa,3,0x34,0,0,0x37};
+  wire.rx = pass;
+  receive(pass);
+  adapter.update_weather(-4, "°C", 85, "snowy");
+  assert(wire.tx.empty());
+  wire.rx = pass;
+  wire.rx.insert(wire.rx.begin()+14, poll.begin(), poll.end());
+  receive(pass);
+  adapter.update_weather(-4, "°C", 85, "snowy");
+  assert(wire.tx == snow);
+  for (auto [state, code] : std::map<std::string,int>{{"clear-night",1},{"cloudy",2},{"fog",0},
+                                                       {"hail",5},{"rainy",3},{"snowy",4}}) {
+    wire.tx.clear();
+    adapter.update_weather(50, "°F", 80, state);
+    assert(wire.tx.size()==17 && wire.tx[8]==0 && wire.tx[9]==10 && wire.tx[15]==code);
+  }
+  wire.rx = {0x55,0xaa,3,7,0,12,1};
+  assert(!adapter.available());
+  now_ms += 301;
+  receive({0x55,0xaa,3,7,0,12,1});
+  std::cout << "PASS thermostat weather frames, overrides, validation and repeat requests\n";
 }
 
 #include "thermostat_settings_host_test.cpp"
@@ -261,6 +309,7 @@ int main() {
             stub.touch()
         (binary.parent / "esphome/core").mkdir()
         (binary.parent / "esphome/core/log.h").touch()
+        (binary.parent / "esphome/core/hal.h").touch()
         subprocess.run([os.environ.get("CXX", "clang++"), "-std=c++17",
                         "-I", temporary, "-I", str(ROOT / "components/tuya_716_uart"),
                         "-I", str(ROOT / "tests"), "-I", str(ROOT / "components/tuya_716_settings"),
