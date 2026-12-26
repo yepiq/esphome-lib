@@ -908,6 +908,20 @@ def check(config, contract, substitutions):
         assert str(adapter["uart_id"]) == str(entity(config, "text_sensor", "tuya_product_info")["uart_id"]) == "tuya_uart"
         assert str(config["tuya"]["uart_id"]) == str(adapter["id"]) == "thermostat_protocol"
         assert str(adapter["tuya_id"]) == str(config["tuya"]["id"]) == "thermostat_mcu"
+        settings = config["tuya_716_settings"]
+        assert str(settings["tuya_id"]) == "thermostat_mcu"
+        assert str(settings["uart_id"]) == "tuya_uart"
+        for group, count in (("workday", 6), ("weekend", 2)):
+            for i in range(1, count + 1):
+                for field in ("time", "temperature"):
+                    key = f"{group}_{i}_{field}"
+                    item = settings[key]
+                    assert str(item["id"]) == f"thermostat_{key}"
+                    assert item["entity_category"] == "config" and item["disabled_by_default"]
+        for key in ("night_mode", "night_mode_start", "night_mode_end", "night_mode_delay", "backlight_brightness"):
+            assert settings[key]["entity_category"] == "config" and not settings[key]["disabled_by_default"]
+        assert all(item.get("sensor_datapoint") not in (30, 106, 116) for item in config["text_sensor"])
+        assert not any("Raw" in item["name"] for item in config["text_sensor"] if "name" in item)
     elif contract == "serial-bridge":
         assert config["esp8266"]["board"] == "esp07"
         assert config["logger"]["baud_rate"] == 0

@@ -26,6 +26,7 @@ def main():
         "FAULT_FEEDBACK": callbacks[45][0]["lambda"],
         "TARGET_FEEDBACK": callbacks[16][0]["climate.template.publish"]["target_temperature"],
         "FEATURE_FEEDBACK": callbacks[101][0]["text_sensor.template.publish"]["state"],
+        "DAYS_FEEDBACK": callbacks[31][0]["text_sensor.template.publish"]["state"],
         "MODE_COMMAND": climate["set_mode_action"][0]["lambda"],
         "PRESET_COMMAND": climate["set_custom_preset_action"][0]["lambda"],
         "TARGET_COMMAND": climate["set_target_temperature_action"][0]["lambda"],
@@ -37,13 +38,25 @@ def main():
 #include <cstdint>
 #include <iostream>
 #include <functional>
+#include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
 
 namespace esphome::tuya {
+enum class TuyaDatapointType { RAW, INTEGER };
+struct TuyaDatapoint {
+  TuyaDatapointType type;
+  std::vector<uint8_t> value_raw;
+  int value_int = 0;
+};
 struct Tuya {
+  std::map<int, std::function<void(const TuyaDatapoint &)>> listeners;
+  std::vector<std::pair<int, std::vector<uint8_t>>> writes;
+  void register_listener(int id, std::function<void(const TuyaDatapoint &)> cb) { listeners[id] = cb; }
+  void set_raw_datapoint_value(int id, const std::vector<uint8_t> &data) { writes.emplace_back(id, data); }
   std::function<void()> ready;
   void add_on_initialized_callback(std::function<void()> cb) { ready = cb; }
 };
@@ -120,6 +133,8 @@ void check_uart() {
   std::cout << "PASS thermostat UART startup, retries and control forwarding\n";
 }
 
+#include "thermostat_settings_host_test.cpp"
+
 namespace climate {
 enum ClimateMode { CLIMATE_MODE_OFF, CLIMATE_MODE_HEAT, CLIMATE_MODE_COOL };
 enum ClimateAction { CLIMATE_ACTION_OFF, CLIMATE_ACTION_HEATING, CLIMATE_ACTION_IDLE };
@@ -158,6 +173,7 @@ void valve_feedback(uint8_t x) { [&]() { VALVE_FEEDBACK }(); update_action(); }
 void fault_feedback(uint32_t x) { FAULT_FEEDBACK }
 float target_feedback(int x) { TARGET_FEEDBACK }
 std::string feature_feedback(uint32_t x) { FEATURE_FEEDBACK }
+std::string days_feedback(uint8_t x) { DAYS_FEEDBACK }
 void mode_command(ClimateMode x) { MODE_COMMAND }
 void preset_command(std::string_view x) { PRESET_COMMAND }
 void target_command(float x) { TARGET_COMMAND }
@@ -165,6 +181,7 @@ float battery_filter(float x) { BATTERY_FILTER }
 
 int main() {
   check_uart();
+  check_settings();
   // MCU feedback must never send a command or synthesize an unreported valve state.
   power_feedback(true);
   assert(!thermostat_valve_open.has_state());
@@ -222,7 +239,13 @@ int main() {
   assert(std::fabs(target_feedback(3000) - 300.0f) < 0.001f);
   for (int value = 0; value <= 100; ++value) assert(battery_filter(value) == value);
   assert(std::isnan(battery_filter(101)) && std::isnan(battery_filter(-1)));
-  assert(feature_feedback(2147483647) == "2147483647"); // No scale or float precision loss.
+  assert(feature_feedback(14593) == "Weekly schedule, Frost protection, Night mode, Calibration, Undocumented flags 13");
+  assert(feature_feedback(4) == "Towel rail");
+  assert(feature_feedback(0) == "None");
+  assert(feature_feedback(0x80002000) == "Undocumented flags 13 31");
+  assert(days_feedback(0) == "Workday Mon–Fri, Weekend Sat–Sun");
+  assert(days_feedback(1) == "Workday Mon–Sat, Weekend Sun");
+  assert(days_feedback(2) == "Workday Mon–Sun, Weekend inactive");
   std::cout << "PASS thermostat commands, feedback ordering, faults, scaling and battery sentinel\n";
 }
 '''
@@ -231,12 +254,16 @@ int main() {
         source = source.replace(marker, body)
     with tempfile.TemporaryDirectory(prefix="esphome-thermostat-host-") as temporary:
         binary = Path(temporary) / "thermostat-test"
-        for component, header in (("tuya", "tuya"), ("uart", "uart_component")):
+        for component, header in (("tuya", "tuya"), ("uart", "uart_component"),
+                                  ("datetime", "time_entity"), ("number", "number"), ("switch", "switch")):
             stub = binary.parent / "esphome/components" / component / f"{header}.h"
             stub.parent.mkdir(parents=True)
             stub.touch()
+        (binary.parent / "esphome/core").mkdir()
+        (binary.parent / "esphome/core/log.h").touch()
         subprocess.run([os.environ.get("CXX", "clang++"), "-std=c++17",
                         "-I", temporary, "-I", str(ROOT / "components/tuya_716_uart"),
+                        "-I", str(ROOT / "tests"), "-I", str(ROOT / "components/tuya_716_settings"),
                         "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
                         "-x", "c++", "-", "-o", str(binary)],
                        input=source, text=True, check=True)

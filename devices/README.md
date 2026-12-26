@@ -239,17 +239,37 @@ writing to its `active_state` datapoint when Heat is selected.
 Temperature values use the cloud model's factor of 0.1. The advertised setpoint range is
 5–300 °C in 0.5 °C steps; upper/lower limit controls also retain the 300 °C cloud ceiling.
 These are provisional cloud ranges, not hardware-verified limits. Temperature Unit is treated
-as a display setting; verify whether changing it affects MCU wire values. Reported adjustment
-steps and the supported-features bitmask are diagnostic entities; they do not yet change entity
-availability or control steps dynamically.
+as a display setting. Verify whether changing it affects MCU wire values. Supported Features
+lists the capabilities reported by DP101, including the bit numbers of undocumented flags.
+The R9Lite reports no towel rail or external sensor type code.
 
 Protection switches, sensor mode, calibration, switching differential, temperatures, battery
 and fault diagnostics are included. Battery values outside 0–100 report unavailable. External
-Sensor Type Code remains read-only until its numeric mapping is known. External Temperature
-and Window Open are observations even though the model marks them writable. Weekly schedule,
-backlight/night-mode and towel-rail configuration are read-only raw hex diagnostics, disabled
-by default; editing these payloads requires captured MCU examples. The device uses `ha_time`
+Temperature and Window Open are observations even though the model marks them writable.
+The device uses `ha_time`
 for the MCU clock, so disabling the shared HA clock requires another clock with that ID.
+
+### Schedule and night mode
+
+Enable the desired **Workday 1–6** and **Weekend 1–2** time and temperature entities
+in Home Assistant. These 16 configuration entities are disabled by default. Schedule Days
+shows how Workday Configuration assigns the two groups. In 7 Days mode all days follow
+the workday group. The R9Lite still reports both stored weekend events. The Schedule
+preset uses the program, and editing it leaves the current preset unchanged.
+
+Keep times in ascending order within each group. Times have minute precision.
+Schedule temperatures use 0.5 °C steps within the 716 manual's 5–95 °C range and
+must also fall within the lower and upper limits confirmed by the MCU.
+
+**Night Mode** controls the backlight. Set Night Mode Start and End to local times,
+including overnight ranges. Night Mode Delay is in seconds. Backlight Brightness
+sets the dim level during the delay (1–100%).
+
+The [716 settings component](../components/tuya_716_settings/) reads DP30 as six or
+eight four-byte events and DP106 as eight bytes. Each edit preserves the other fields
+in the block. Wait for the thermostat to confirm one edit before making another in
+that block. If confirmation takes longer than five seconds, the device requests
+fresh readings before allowing further edits. No settings are restored at boot.
 
 ## Shared Settings
 

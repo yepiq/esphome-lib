@@ -142,7 +142,8 @@ both dry-relay consumers, and a disabled receiver with an intentionally invalid 
 
 The Model 716 thermostat cases check the UART2 defaults, pin and baud overrides, serial logger
 and adapter connections. Cloud ranges and optional features still need verification. The host test
-checks the startup exchange, discovery retries and control frame forwarding, then
+checks the startup exchange, discovery retries, control frame forwarding, schedule and
+night mode edits, invalid payloads, missed confirmations and readback. It also
 executes the device's actual lambdas to check command datapoints, feedback ordering, read-only
 valve activity, fault bits, temperature scaling and the battery-absent sentinel:
 

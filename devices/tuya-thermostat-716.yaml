@@ -3,8 +3,7 @@
 # R9Lite 1.1.9 uses UART2 and starts with a product query instead of a heartbeat.
 # Cloud ranges are retained, including the 300 °C setpoint/limit ceiling.
 # DP23 is treated as a display unit; verify that wire temperatures stay in °C.
-# DP30/106/116 remain read-only hex diagnostics until raw payloads are verified.
-# DP114 has no sensor-type mapping; DP115 is observed temperature despite cloud rw.
+# R9Lite reports no DP114 sensor code or DP116 towel rail. DP115 is read-only here.
 
 substitutions:
   name: tuya-thermostat-716
@@ -23,7 +22,7 @@ logger:
 
 external_components:
   - source: !include ../packages/component-source.yaml
-    components: [tuya_716_uart]
+    components: [tuya_716_uart, tuya_716_settings]
     refresh: 0s
 
 uart:
@@ -37,6 +36,11 @@ tuya_716_uart:
   id: thermostat_protocol
   uart_id: tuya_uart
   tuya_id: thermostat_mcu
+
+tuya_716_settings:
+  id: thermostat_settings
+  tuya_id: thermostat_mcu
+  uart_id: tuya_uart
 
 tuya:
   id: thermostat_mcu
@@ -66,6 +70,19 @@ tuya:
             id: thermostat
             target_temperature: !lambda return x * 0.1f;
 
+    - sensor_datapoint: 31
+      datapoint_type: enum
+      then:
+        - text_sensor.template.publish:
+            id: thermostat_schedule_days
+            state: !lambda |-
+              switch (x) {
+                case 0: return {"Workday Mon–Fri, Weekend Sat–Sun"};
+                case 1: return {"Workday Mon–Sat, Weekend Sun"};
+                case 2: return {"Workday Mon–Sun, Weekend inactive"};
+                default: return {"Unknown"};
+              }
+
     - sensor_datapoint: 36
       datapoint_type: enum
       then:
@@ -91,7 +108,26 @@ tuya:
         # The description defines feature bits, despite typeSpec.scale being 1.
         - text_sensor.template.publish:
             id: thermostat_supported_features
-            state: !lambda return std::to_string(x);
+            state: !lambda |-
+              static constexpr const char *features[] = {
+                "Weekly schedule", "Daily schedule", "Towel rail", "Timer",
+                "Energy statistics", "Temperature units", "Battery", "Key card",
+                "Frost protection", "Outlet temperature", "Wi-Fi", "Night mode", "Calibration"
+              };
+              std::string result;
+              constexpr unsigned known = sizeof(features) / sizeof(features[0]);
+              for (unsigned i = 0; i < known; ++i) {
+                if (!(x & (1u << i))) continue;
+                if (!result.empty()) result += ", ";
+                result += features[i];
+              }
+              if (x >> known) {
+                if (!result.empty()) result += ", ";
+                result += "Undocumented flags";
+                for (unsigned i = known; i < 32; ++i)
+                  if (x & (1u << i)) result += " " + std::to_string(i);
+              }
+              return result.empty() ? std::string("None") : result;
 
 # Native tuya climate in ESPHome 2026.10 writes its active_state DP on HEAT.
 # DP36 is read-only. This facade writes only DP1/2/16 and waits for MCU feedback.
@@ -323,15 +359,6 @@ sensor:
     filters:
       - multiply: 0.1
 
-  - platform: tuya
-    name: External Sensor Type Code
-    id: thermostat_external_sensor_type
-    entity_category: diagnostic
-    disabled_by_default: true
-    tuya_id: thermostat_mcu
-    sensor_datapoint: 114
-    accuracy_decimals: 0
-
 binary_sensor:
   - platform: template
     name: Valve Open
@@ -379,6 +406,8 @@ text_sensor:
     entity_category: diagnostic
     tuya_id: thermostat_mcu
     sensor_datapoint: 105
+    filters:
+      - lambda: return std::string(x.c_str());
 
   - platform: tuya
     name: Software Version
@@ -386,34 +415,18 @@ text_sensor:
     entity_category: diagnostic
     tuya_id: thermostat_mcu
     sensor_datapoint: 111
+    filters:
+      - lambda: return std::string(x.c_str());
 
   - platform: template
-    name: Supported Features Bitmask
+    name: Supported Features
     id: thermostat_supported_features
     entity_category: diagnostic
     disabled_by_default: true
     update_interval: never
 
-  - platform: tuya
-    name: Weekly Schedule Raw
-    id: thermostat_schedule_raw
+  - platform: template
+    name: Schedule Days
+    id: thermostat_schedule_days
     entity_category: diagnostic
-    disabled_by_default: true
-    tuya_id: thermostat_mcu
-    sensor_datapoint: 30
-
-  - platform: tuya
-    name: Backlight Configuration Raw
-    id: thermostat_backlight_raw
-    entity_category: diagnostic
-    disabled_by_default: true
-    tuya_id: thermostat_mcu
-    sensor_datapoint: 106
-
-  - platform: tuya
-    name: Towel Rail Configuration Raw
-    id: thermostat_towel_raw
-    entity_category: diagnostic
-    disabled_by_default: true
-    tuya_id: thermostat_mcu
-    sensor_datapoint: 116
+    update_interval: never
