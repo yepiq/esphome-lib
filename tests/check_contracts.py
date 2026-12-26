@@ -898,6 +898,16 @@ def check(config, contract, substitutions):
     elif contract == "inherited-logger":
         assert config["logger"]["level"] == "WARN"
         assert config["logger"]["baud_rate"] == 0
+    elif contract == "thermostat-716":
+        uart = entity(config, "uart", "tuya_uart")
+        for key, default in (("tx_pin", "GPIO0"), ("rx_pin", "GPIO1")):
+            assert uart[key]["number"] == int(substitutions.get(f"uart_{key}", default).removeprefix("GPIO"))
+        assert uart["baud_rate"] == int(substitutions.get("uart_baud_rate", 38400))
+        assert config["logger"]["baud_rate"] == 0
+        adapter = config["tuya_716_uart"]
+        assert str(adapter["uart_id"]) == str(entity(config, "text_sensor", "tuya_product_info")["uart_id"]) == "tuya_uart"
+        assert str(config["tuya"]["uart_id"]) == str(adapter["id"]) == "thermostat_protocol"
+        assert str(adapter["tuya_id"]) == str(config["tuya"]["id"]) == "thermostat_mcu"
     elif contract == "serial-bridge":
         assert config["esp8266"]["board"] == "esp07"
         assert config["logger"]["baud_rate"] == 0

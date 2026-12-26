@@ -140,8 +140,9 @@ requirements below the shared floor and reject numerically ordered future requir
 The RF receiver cases check byte-sized buffers on ESP32, ESP8266 and Beken, explicit overrides,
 both dry-relay consumers, and a disabled receiver with an intentionally invalid unused pin.
 
-The Model 716 thermostat cases validate the generic BK7231N Tuya board and a UART baud override.
-Its cloud-based profile still needs physical UART, range and feature verification. The host test
+The Model 716 thermostat cases check the UART2 defaults, pin and baud overrides, serial logger
+and adapter connections. Cloud ranges and optional features still need verification. The host test
+checks the startup exchange, discovery retries and control frame forwarding, then
 executes the device's actual lambdas to check command datapoints, feedback ordering, read-only
 valve activity, fault bits, temperature scaling and the battery-absent sentinel:
 

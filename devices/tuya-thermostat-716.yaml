@@ -1,6 +1,6 @@
 # Model #716: discrete BK7231N and a separate thermostat MCU.
 # Model e5vyik is also present in the stock firmware's stored schema.
-# TODO: Verify UART1 wiring and 9600 baud against the board/MCU traffic.
+# R9Lite 1.1.9 uses UART2 and starts with a product query instead of a heartbeat.
 # Cloud ranges are retained, including the 300 °C setpoint/limit ceiling.
 # DP23 is treated as a display unit; verify that wire temperatures stay in °C.
 # DP30/106/116 remain read-only hex diagnostics until raw payloads are verified.
@@ -9,13 +9,22 @@
 substitutions:
   name: tuya-thermostat-716
   friendly_name: Tuya Thermostat 716
-  uart_tx_pin: GPIO11
-  uart_rx_pin: GPIO10
-  uart_baud_rate: 9600
+  uart_tx_pin: GPIO0
+  uart_rx_pin: GPIO1
+  uart_baud_rate: 38400
 
 packages:
   - !include ../packages/boards/beken/bk7231n-tuya.yaml
   - !include ../packages/modules/tuya-product.yaml
+
+# LibreTiny's default logger shares UART2 with the thermostat.
+logger:
+  baud_rate: 0
+
+external_components:
+  - source: !include ../packages/component-source.yaml
+    components: [tuya_716_uart]
+    refresh: 0s
 
 uart:
   id: tuya_uart
@@ -24,9 +33,14 @@ uart:
   baud_rate: ${uart_baud_rate}
   rx_buffer_size: 1024
 
+tuya_716_uart:
+  id: thermostat_protocol
+  uart_id: tuya_uart
+  tuya_id: thermostat_mcu
+
 tuya:
   id: thermostat_mcu
-  uart_id: tuya_uart
+  uart_id: thermostat_protocol
   time_id: ha_time
   on_datapoint_update:
     - sensor_datapoint: 1

@@ -2,10 +2,12 @@
 cases:
   - id: thermostat-716
     file: devices/tuya-thermostat-716.yaml
-    local_components: [tuya_product]
+    contract: thermostat-716
+    local_components: [tuya_product, tuya_716_uart]
   - id: thermostat-716-uart-override
     file: devices/tuya-thermostat-716.yaml
-    substitutions: {uart_baud_rate: 115200}
+    contract: thermostat-716
+    substitutions: {uart_tx_pin: GPIO11, uart_rx_pin: GPIO10, uart_baud_rate: 115200}
   - id: kickstart-bk7231n-tuya
     file: kickstart/kickstart-bk7231n-tuya.yaml
     local_components: [bk72xx_ota_packaging]

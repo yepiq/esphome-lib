@@ -1,4 +1,4 @@
-"""Execute the Model 716 YAML lambdas with MCU/climate doubles and sanitizers."""
+"""Exercise the Model 716 UART adapter and YAML lambdas under sanitizers."""
 
 import os
 from pathlib import Path
@@ -36,10 +36,89 @@ def main():
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
+
+namespace esphome::tuya {
+struct Tuya {
+  std::function<void()> ready;
+  void add_on_initialized_callback(std::function<void()> cb) { ready = cb; }
+};
+}
+namespace esphome::uart {
+enum class UARTFlushResult { SUCCESS };
+struct UARTComponent {
+  std::vector<uint8_t> tx, rx;
+  virtual void write_array(const uint8_t *p, size_t n) { tx.insert(tx.end(), p, p+n); }
+  virtual size_t available() { return rx.size(); }
+  virtual bool peek_byte(uint8_t *p) { if (rx.empty()) return false; *p = rx.front(); return true; }
+  virtual bool read_array(uint8_t *p, size_t n) {
+    if (rx.size() < n) return false;
+    std::copy_n(rx.begin(), n, p);
+    rx.erase(rx.begin(), rx.begin()+n);
+    return true;
+  }
+  virtual UARTFlushResult flush() { return UARTFlushResult::SUCCESS; }
+  virtual void check_logger_conflict() {}
+};
+}
+#include "tuya_716_uart.h"
+
+void check_uart() {
+  using Bytes = std::vector<uint8_t>;
+  esphome::uart::UARTComponent wire;
+  esphome::tuya::Tuya hub;
+  esphome::tuya_716_uart::ThermostatUART adapter;
+  adapter.set_uart_parent(&wire);
+  adapter.set_tuya_parent(&hub);
+  auto send = [&](const Bytes &bytes) {
+    wire.tx.clear();
+    adapter.write_array(bytes.data(), 6);
+    for (size_t i = 6; i < bytes.size(); ++i) adapter.write_array(&bytes[i], 1);
+    return wire.tx;
+  };
+  auto receive = [&](const Bytes &bytes) {
+    assert(adapter.available() == bytes.size());
+    Bytes result(bytes.size());
+    assert(adapter.peek_byte(result.data()) && result[0] == bytes[0]);
+    assert(adapter.read_array(result.data(), 1));
+    assert(adapter.read_array(result.data()+1, result.size()-1));
+    assert(result == bytes);
+  };
+  const Bytes heartbeat{0x55,0xaa,0,0,0,0,0xff}, product{0x55,0xaa,0,1,0,0,0};
+  const Bytes offline{0x55,0xaa,0,3,0,1,2,5}, online{0x55,0xaa,0,3,0,1,4,7};
+  const Bytes query{0x55,0xaa,0,8,0,0,7}, ack{0x55,0xaa,3,3,0,0,5};
+  const Bytes control{0x55,0xaa,0,6,0,5,1,1,0,1,1,14};
+  auto tick = [&](const Bytes &retry) {
+    assert(send(heartbeat) == retry);
+    receive({0x55,0xaa,3,0,0,1,1,4});
+  };
+  tick({});
+  assert(send(product) == product && !adapter.available());
+  tick(product);
+  assert(send({0x55,0xaa,0,2,0,0,1}).empty());
+  receive({0x55,0xaa,3,2,0,0,4});
+  assert(send(offline).empty());
+  assert(send({0x55,0xaa,0,3,0,1,3,6}).empty());
+  tick({});
+  assert(send(online) == online && !adapter.available());
+  tick(online);
+  wire.rx = ack;
+  receive(ack);
+  assert(send(query) == query && !adapter.available());
+  assert(send(control) == control);
+  tick(query);
+  wire.rx = {0x55,0xaa,3,7,0,5,1,1,0,1,1,0x12};
+  receive(Bytes(wire.rx));
+  hub.ready();
+  assert(send(offline) == offline);
+  assert(send(control) == control);
+  tick({});
+  std::cout << "PASS thermostat UART startup, retries and control forwarding\n";
+}
 
 namespace climate {
 enum ClimateMode { CLIMATE_MODE_OFF, CLIMATE_MODE_HEAT, CLIMATE_MODE_COOL };
@@ -85,6 +164,7 @@ void target_command(float x) { TARGET_COMMAND }
 float battery_filter(float x) { BATTERY_FILTER }
 
 int main() {
+  check_uart();
   // MCU feedback must never send a command or synthesize an unreported valve state.
   power_feedback(true);
   assert(!thermostat_valve_open.has_state());
@@ -151,7 +231,12 @@ int main() {
         source = source.replace(marker, body)
     with tempfile.TemporaryDirectory(prefix="esphome-thermostat-host-") as temporary:
         binary = Path(temporary) / "thermostat-test"
+        for component, header in (("tuya", "tuya"), ("uart", "uart_component")):
+            stub = binary.parent / "esphome/components" / component / f"{header}.h"
+            stub.parent.mkdir(parents=True)
+            stub.touch()
         subprocess.run([os.environ.get("CXX", "clang++"), "-std=c++17",
+                        "-I", temporary, "-I", str(ROOT / "components/tuya_716_uart"),
                         "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
                         "-x", "c++", "-", "-o", str(binary)],
                        input=source, text=True, check=True)

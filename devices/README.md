@@ -203,16 +203,24 @@ GPIO11, RX GPIO10, 4800 baud and a 30-second update interval. It accepts `tx_pin
 
 ## Tuya Thermostat 716
 
-This initial profile targets the discrete BK7231N on the main PCB and a separate Tuya MCU.
+This profile targets the discrete BK7231N on the main PCB and a separate Tuya MCU.
 The firmware dump confirms BK7231N and contains the same datapoint schema as the archived
 [Things Data Model](../data-models/tuya/things-data-model/tuya-thermostat-716.json).
-UART1 TX GPIO11/RX GPIO10 at 9600 baud is provisional until board tracing or MCU logs confirm it.
+The R9Lite MCU running 1.1.9 uses UART2 (TX GPIO0, RX GPIO1) at 38400 baud, 8N1.
+Leave serial logging disabled on that port. ESPHome API logs remain available.
+
+The MCU ignores the standard Tuya heartbeat and GPIO configuration queries. The
+[716 UART adapter](../components/tuya_716_uart/tuya_716_uart.h) answers those two
+queries locally. The product response, Wi-Fi acknowledgement and datapoints come
+from the MCU. Initial temperature reports require a connected ESPHome API client
+such as Home Assistant. Before that connection the MCU acknowledges queries but
+withholds the readings. Check for a product ID and fresh temperatures to confirm
+communication.
 
 ```yaml
 substitutions:
   name: room-thermostat
   friendly_name: Room Thermostat
-  uart_baud_rate: 9600
 
 packages:
   - url: https://github.com/yepiq/esphome-lib
