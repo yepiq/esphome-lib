@@ -908,6 +908,12 @@ def check(config, contract, substitutions):
         assert str(adapter["uart_id"]) == str(entity(config, "text_sensor", "tuya_product_info")["uart_id"]) == "tuya_uart"
         assert str(config["tuya"]["uart_id"]) == str(adapter["id"]) == "thermostat_protocol"
         assert str(adapter["tuya_id"]) == str(config["tuya"]["id"]) == "thermostat_mcu"
+        assert str(config["tuya"]["time_id"]) == "ha_time"
+        assert entity(config, "time", "ha_time")["platform"] == "homeassistant"
+        if cv.Version.parse(__version__) >= cv.Version(2026, 11, 0):
+            assert config["tuya"]["force_time_sync"] is True
+        else:
+            assert "force_time_sync" not in config["tuya"]
         settings = config["tuya_716_settings"]
         assert str(settings["tuya_id"]) == "thermostat_mcu"
         assert str(settings["uart_id"]) == "tuya_uart"
