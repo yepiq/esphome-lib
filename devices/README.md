@@ -531,6 +531,61 @@ Unavailable values cause an error instead of becoming a false zero-degree measur
 polls every 30 seconds, validates the returned range, and eventually falls back to the unit's own
 sensor when remote readings stop. Test the script response in HA as well as validating the firmware.
 
+## Android TV Remote
+
+[Android TV Remote](android-tv-remote.yaml) uses an ESP32 Dev Module with 4 MB flash.
+Home Assistant sends commands over Wi-Fi. The ESP32 sends Bluetooth LE keyboard and
+media keys to one TV using [HomeOps BLE Keyboard v0.8.0](https://github.com/HomeOps/esphome-blekeyboard/tree/v0.8.0).
+No keypad wiring is needed.
+
+Use this in ESPHome Device Builder with `wifi_ssid` and `wifi_password` in `secrets.yaml`.
+
+```yaml
+substitutions:
+  name: android-tv-remote
+  friendly_name: Android TV Remote
+
+packages:
+  - url: https://github.com/yepiq/esphome-lib
+    ref: main
+    refresh: 0d
+    files:
+      - devices/android-tv-remote.yaml
+```
+
+1. Flash the device with your Wi-Fi credentials and add it to Home Assistant through ESPHome.
+2. Press **Pair TV** under **Configuration** on the Home Assistant device page or on the
+   numpad card. On the TV, open **Settings → Remotes & Accessories → Pair accessory**,
+   select **Android TV Remote** and confirm. Wait for **TV Connected** in Home Assistant.
+3. Open a search field on the TV and try **Digit 0**, **Digit 1**, **Digit 1**. The buttons use
+   the keyboard number row, so Num Lock does not affect them. Try **OK** to confirm.
+
+The remote is discoverable automatically on first boot. **Pair TV** restarts Bluetooth
+advertising while disconnected. If a TV is saved, the remote tries to reconnect to it first.
+Pressing **Pair TV** while connected leaves the connection alone.
+
+To switch TVs or start over, press **Unpair TV**. This disconnects the TV, clears the pairing
+on the ESP32 and restarts advertising. Also forget **Android TV Remote** in the old TV's
+accessory settings. Then follow step 2 on the TV you want to use.
+
+For a three-column numpad, add a **Manual** card to your Home Assistant dashboard and paste
+the [numpad card YAML](../docs/android-tv-remote-card.yaml). Check the entity IDs if you
+changed the device name. The card uses the built-in [grid](https://www.home-assistant.io/dashboards/grid/)
+and [button](https://www.home-assistant.io/dashboards/button/) cards.
+
+For a complete channel, call this Home Assistant action. Quote the channel to preserve leading
+zeros. The action accepts one to six digits, spaces the presses by a short delay and sends OK.
+It ignores new channel requests while one is running and cancels on disconnect.
+
+```yaml
+action: esphome.android_tv_remote_send_channel
+data:
+  channel: "007"
+```
+
+Changing the ESPHome node name changes the action prefix. Channel selection depends on the
+active TV app. Power may only work while the TV is awake.
+
 ## RF Fan Control
 
 `fan433.radio.profile` selects `lilygo` (default) or `esp32dev_cc1101`. Each `fan433.fans` item is

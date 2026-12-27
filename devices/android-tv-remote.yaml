@@ -1,0 +1,220 @@
+substitutions:
+  name: android-tv-remote
+  friendly_name: Android TV Remote
+
+packages:
+  - !include ../packages/boards/espressif/esp32dev.yaml
+
+external_components:
+  - source: github://HomeOps/esphome-blekeyboard@v0.8.0
+    components: [ble_keyboard]
+
+# HomeOps owns the Bluedroid GATT server. Do not start a second BLE stack.
+esp32:
+  framework:
+    sdkconfig_options:
+      CONFIG_BT_ENABLED: y
+      CONFIG_BT_CONTROLLER_ENABLED: y
+      CONFIG_BT_BLUEDROID_ENABLED: y
+      CONFIG_BT_NIMBLE_ENABLED: n
+      CONFIG_BT_BLE_ENABLED: y
+      CONFIG_BT_GATTS_ENABLE: y
+      CONFIG_BT_BLE_42_FEATURES_SUPPORTED: y
+      CONFIG_BT_BLE_50_FEATURES_SUPPORTED: n
+      CONFIG_BT_BLE_42_ADV_EN: y
+      CONFIG_BT_BLE_42_SCAN_EN: y
+      CONFIG_BT_BLE_SMP_ENABLE: y
+
+ble_keyboard:
+  id: tv_keyboard
+  device_name: Android TV Remote
+  host_slots: 1
+
+binary_sensor:
+  - platform: ble_keyboard
+    name: TV Connected
+    id: tv_connected
+    device_class: connectivity
+    keyboard_id: tv_keyboard
+    type: paired
+    on_release:
+      - script.stop: enter_channel
+
+api:
+  actions:
+    - action: send_channel
+      variables:
+        channel: string
+      then:
+        - if:
+            condition:
+              and:
+                - binary_sensor.is_on: tv_connected
+                - lambda: |-
+                    if (channel.empty() || channel.size() > 6) return false;
+                    for (char c : channel) {
+                      if (c < '0' || c > '9') return false;
+                    }
+                    return true;
+            then:
+              - script.execute:
+                  id: enter_channel
+                  digits: !lambda return std::string(channel);
+            else:
+              - logger.log: Send channel requires a connected TV and 1 to 6 digits
+
+script:
+  - id: enter_channel
+    mode: single
+    parameters:
+      digits: string
+    then:
+      - repeat:
+          count: !lambda return digits.size();
+          then:
+            - lambda: |-
+                button::Button *keys[] = {
+                  id(digit_0), id(digit_1), id(digit_2), id(digit_3), id(digit_4),
+                  id(digit_5), id(digit_6), id(digit_7), id(digit_8), id(digit_9)
+                };
+                keys[digits[iteration] - '0']->press();
+            - delay: 150ms
+      - button.press: tv_ok
+
+button:
+  # Top-row numbers work independently of Num Lock.
+  - platform: ble_keyboard
+    name: Digit 0
+    id: digit_0
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x27 }
+  - platform: ble_keyboard
+    name: Digit 1
+    id: digit_1
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x1E }
+  - platform: ble_keyboard
+    name: Digit 2
+    id: digit_2
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x1F }
+  - platform: ble_keyboard
+    name: Digit 3
+    id: digit_3
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x20 }
+  - platform: ble_keyboard
+    name: Digit 4
+    id: digit_4
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x21 }
+  - platform: ble_keyboard
+    name: Digit 5
+    id: digit_5
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x22 }
+  - platform: ble_keyboard
+    name: Digit 6
+    id: digit_6
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x23 }
+  - platform: ble_keyboard
+    name: Digit 7
+    id: digit_7
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x24 }
+  - platform: ble_keyboard
+    name: Digit 8
+    id: digit_8
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x25 }
+  - platform: ble_keyboard
+    name: Digit 9
+    id: digit_9
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x26 }
+  - platform: ble_keyboard
+    name: Up
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x52 }
+  - platform: ble_keyboard
+    name: Down
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x51 }
+  - platform: ble_keyboard
+    name: Left
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x50 }
+  - platform: ble_keyboard
+    name: Right
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x4F }
+  - platform: ble_keyboard
+    name: OK
+    id: tv_ok
+    keyboard_id: tv_keyboard
+    action: { type: combo, key: 0x28 }
+  - platform: ble_keyboard
+    name: Back
+    keyboard_id: tv_keyboard
+    action: { type: consumer, code: 0x224 }
+  - platform: ble_keyboard
+    name: Home
+    keyboard_id: tv_keyboard
+    action: { type: consumer, code: 0x223 }
+  - platform: ble_keyboard
+    name: Menu
+    keyboard_id: tv_keyboard
+    action: { type: consumer, code: 0x40 }
+  - platform: ble_keyboard
+    name: Channel Up
+    keyboard_id: tv_keyboard
+    action: { type: consumer, code: 0x9C }
+  - platform: ble_keyboard
+    name: Channel Down
+    keyboard_id: tv_keyboard
+    action: { type: consumer, code: 0x9D }
+  - platform: ble_keyboard
+    name: Volume Up
+    keyboard_id: tv_keyboard
+    action: volume_up
+  - platform: ble_keyboard
+    name: Volume Down
+    keyboard_id: tv_keyboard
+    action: volume_down
+  - platform: ble_keyboard
+    name: Mute
+    keyboard_id: tv_keyboard
+    action: mute
+  - platform: ble_keyboard
+    name: Play Pause
+    keyboard_id: tv_keyboard
+    action: play_pause
+  - platform: ble_keyboard
+    name: Rewind
+    keyboard_id: tv_keyboard
+    action: { type: consumer, code: 0xB4 }
+  - platform: ble_keyboard
+    name: Fast Forward
+    keyboard_id: tv_keyboard
+    action: { type: consumer, code: 0xB3 }
+  - platform: ble_keyboard
+    name: Power
+    keyboard_id: tv_keyboard
+    action: power
+  - platform: template
+    name: Pair TV
+    entity_category: config
+    icon: mdi:bluetooth-connect
+    on_press:
+      # Selecting the only slot restarts advertising but would drop a live connection.
+      - lambda: |-
+          if (!id(tv_keyboard).is_connected()) {
+            id(tv_keyboard).switch_host(0);
+          }
+  - platform: ble_keyboard
+    name: Unpair TV
+    entity_category: config
+    icon: mdi:bluetooth-off
+    keyboard_id: tv_keyboard
+    action: forget_all

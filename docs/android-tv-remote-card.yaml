@@ -1,0 +1,125 @@
+# Home Assistant dashboard card. Adjust entity IDs if you renamed the device.
+type: grid
+columns: 3
+square: false
+cards:
+  - type: button
+    name: '1'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_1
+  - type: button
+    name: '2'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_2
+  - type: button
+    name: '3'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_3
+  - type: button
+    name: '4'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_4
+  - type: button
+    name: '5'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_5
+  - type: button
+    name: '6'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_6
+  - type: button
+    name: '7'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_7
+  - type: button
+    name: '8'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_8
+  - type: button
+    name: '9'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_9
+  - type: button
+    name: Back
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_back
+  - type: button
+    name: '0'
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_digit_0
+  - type: button
+    name: OK
+    show_icon: false
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_ok
+  - type: button
+    name: Pair TV
+    icon: mdi:bluetooth-connect
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_pair_tv
+  - type: button
+    entity: binary_sensor.android_tv_remote_tv_connected
+    name: Bluetooth
+    show_state: true
+    tap_action:
+      action: more-info
+  - type: button
+    name: Unpair TV
+    icon: mdi:bluetooth-off
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_unpair_tv
+      confirmation:
+        text: Remove the saved TV pairing from this remote?
