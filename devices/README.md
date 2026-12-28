@@ -536,7 +536,7 @@ sensor when remote readings stop. Test the script response in HA as well as vali
 [Android TV Remote](android-tv-remote.yaml) uses an ESP32 Dev Module with 4 MB flash.
 Home Assistant sends commands over Wi-Fi. The ESP32 sends Bluetooth LE keyboard and
 media keys to one TV using [HomeOps BLE Keyboard v0.8.0](https://github.com/HomeOps/esphome-blekeyboard/tree/v0.8.0).
-No keypad wiring is needed.
+Use ESPHome 2026.11.0 or later for action parameter defaults. No keypad wiring is needed.
 
 Use this in ESPHome Device Builder with `wifi_ssid` and `wifi_password` in `secrets.yaml`.
 
@@ -561,38 +561,69 @@ packages:
    the keyboard number row, so Num Lock does not affect them. **OK** sends the remote's
    D-pad center command (HID Menu Pick). Use **Enter** for keyboard text fields.
 
-The remote is discoverable automatically on first boot. **Pair TV** restarts Bluetooth
-advertising while disconnected. If a TV is saved, the remote tries to reconnect to it first.
-Pressing **Pair TV** while connected leaves the connection alone.
+**TV Paired** means a bond is saved. **TV Connected** means the authenticated link is
+active. The ESP32 stays silent on boot, after disconnection and after **Unpair TV**.
+It only advertises during the following windows.
 
-To switch TVs or start over, press **Unpair TV**. This disconnects the TV, clears the pairing
-on the ESP32 and restarts advertising. Also forget **Android TV Remote** in the old TV's
-accessory settings. Then follow step 2 on the TV you want to use.
+| Button | When disconnected | When connected |
+|---|---|---|
+| Pair TV | Opens discovery until a connection or two minutes | Leaves the link alone |
+| Connect | Advertises to the saved TV for the Wake Window | Leaves the link alone |
+| Power | Same as Connect | Sends one power key |
+
+**Wake Window** is adjustable from 1 to 120 seconds and defaults to 8. **Connect** and
+disconnected **Power** require a saved TV. Neither sends a key on reconnection. Use
+**Connect** after restarting the ESP32 and wait for **TV Connected** before sending keys.
+Waking a sleeping box requires Bluetooth wake support on the box.
+
+To switch TVs, press **Unpair TV** and forget **Android TV Remote** in the old TV's
+accessory settings. Then follow step 2 on the new TV.
 
 For a three-column numpad, add a **Manual** card to your Home Assistant dashboard and paste
-the [numpad card YAML](../docs/android-tv-remote-card.yaml). Check the entity IDs if you
-changed the device name. The card uses the built-in [grid](https://www.home-assistant.io/dashboards/grid/)
-and [button](https://www.home-assistant.io/dashboards/button/) cards.
+the [numpad card YAML](../docs/android-tv-remote-card.yaml). Check entity IDs and action
+prefixes if you changed the node name. Tap **Wake Window** to adjust the duration.
 
-For a complete channel, call this Home Assistant action. Quote the channel to preserve leading
-zeros. The action accepts one to six digits, spaces the presses by a short delay and sends OK.
-It ignores new channel requests while one is running and cancels on disconnect.
+### Automated key sequences
+
+Call `send_channel` with one to six digits. Quote the channel to preserve leading zeros.
+The optional `gap_ms` is the pause after each release before the next key (0–60000 ms,
+default 150). The optional `ok` defaults to true. Set it to false to omit the final D-pad
+center press. Clients that require all API arguments, including direct calls through
+`aioesphomeapi.execute_service`, should pass both values explicitly.
 
 ```yaml
 action: esphome.android_tv_remote_send_channel
 data:
   channel: "007"
+  gap_ms: 150
+  ok: true
 ```
 
-Changing the ESPHome node name changes the action prefix. Channel selection depends on the
-active TV app.
+Use `burst` to repeat one key 1–10000 times. The ESP32 schedules the presses locally.
+`interval_ms` is the requested time between press starts (1–60000 ms). Actual intervals
+depend on the main loop and the key hold time, about 30 ms for keyboard keys and 50 ms
+for consumer and power keys. Use the button name, such as `OK`, `Up`, `Channel Up` or
+`Digit 7`. Case is ignored, underscores and hyphens stand for spaces, and `"7"` also
+works. Management buttons such as **Unpair TV** are excluded.
 
-**TV Paired** indicates a saved host. **TV Connected** indicates a live authenticated link.
-While connected, **Power** sends the power key. If the TV disconnects in standby, **Power**
-restarts advertising for the saved TV and waits up to eight seconds for reconnection.
-It logs a warning on timeout. A reconnect does not send a delayed toggle that could put a
-newly awakened TV back to sleep. If the link returns but the screen stays off, press **Power**
-again. Some devices require infrared or a model-specific wake signal in standby.
+```yaml
+action: esphome.android_tv_remote_burst
+data:
+  key: Up
+  count: 10
+  interval_ms: 200
+```
+
+Only one sequence runs at a time. Both actions reject invalid, busy or disconnected
+requests with a log warning. A disconnect cancels outstanding presses.
+
+For a loss test, wait for **TV Connected**, press **Reset Keys Sent** and check both
+counters are zero. Run one sequence without other button presses. Compare the final
+**Keys Sent** with the key-down events on Android. This counter measures reports accepted
+by the local Bluetooth stack. It cannot confirm delivery to Android. **Keys Not Sent**
+counts attempted presses that failed or were suppressed, including individual key presses
+while disconnected. Rejected sequences, cancelled tails and advertising requests do not
+count as attempts. A failed key release logs a warning. Both counters reset on reboot.
 
 ## RF Fan Control
 

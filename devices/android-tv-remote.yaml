@@ -1,6 +1,9 @@
 substitutions:
   name: android-tv-remote
   friendly_name: Android TV Remote
+  esphome_requirements:
+    - source: api.actions.variable_defaults
+      version: 2026.11.0
 
 packages:
   - !include ../packages/boards/espressif/esp32dev.yaml
@@ -8,6 +11,8 @@ packages:
 external_components:
   - source: github://HomeOps/esphome-blekeyboard@v0.8.0
     components: [ble_keyboard]
+  - source: !include ../packages/component-source.yaml
+    components: [ble_keyboard_remote]
 
 # HomeOps owns the Bluedroid GATT server. Do not start a second BLE stack.
 esp32:
@@ -38,227 +43,175 @@ binary_sensor:
     keyboard_id: tv_keyboard
     type: paired
     on_release:
-      - script.stop: enter_channel
+      - lambda: id(tv_remote).cancel();
   # The keyboard's "paired" sensor follows the live link, even when a bond is saved.
   - platform: template
     name: TV Paired
     entity_category: diagnostic
     lambda: return id(tv_keyboard).get_host_slot(0).occupied;
 
+number:
+  - platform: template
+    name: Wake Window
+    id: wake_window
+    entity_category: config
+    unit_of_measurement: s
+    min_value: 1
+    max_value: 120
+    step: 1
+    initial_value: 8
+    optimistic: true
+    restore_value: true
+
+ble_keyboard_remote:
+  id: tv_remote
+  keyboard_id: tv_keyboard
+  wake_window: wake_window
+  keys_sent:
+    name: Keys Sent
+  keys_not_sent:
+    name: Keys Not Sent
+
 api:
   actions:
     - action: send_channel
       variables:
         channel: string
+        gap_ms:
+          type: int
+          default: 150
+        ok:
+          type: bool
+          default: true
       then:
-        - if:
-            condition:
-              and:
-                - binary_sensor.is_on: tv_connected
-                - lambda: |-
-                    if (channel.empty() || channel.size() > 6) return false;
-                    for (char c : channel) {
-                      if (c < '0' || c > '9') return false;
-                    }
-                    return true;
-            then:
-              - script.execute:
-                  id: enter_channel
-                  digits: !lambda return std::string(channel);
-            else:
-              - logger.log: Send channel requires a connected TV and 1 to 6 digits
-
-script:
-  - id: tv_power
-    mode: single
-    then:
-      - if:
-          condition:
-            lambda: return id(tv_keyboard).is_connected() && id(tv_keyboard).is_paired();
-          then:
-            - lambda: id(tv_keyboard).send_power();
-          else:
-            - if:
-                condition:
-                  lambda: return id(tv_keyboard).get_host_slot(0).occupied;
-                then:
-                  # Re-advertise to the saved host. Never queue a toggle across a reconnect.
-                  - lambda: |-
-                      if (!id(tv_keyboard).is_connected()) {
-                        id(tv_keyboard).switch_host(0);
-                      }
-                  - wait_until:
-                      condition:
-                        binary_sensor.is_on: tv_connected
-                      timeout: 8s
-                  - if:
-                      condition:
-                        binary_sensor.is_off: tv_connected
-                      then:
-                        - logger.log:
-                            level: WARN
-                            format: TV did not reconnect during the Bluetooth wake attempt
-                else:
-                  - logger.log:
-                      level: WARN
-                      format: Pair the TV before using Power
-  - id: enter_channel
-    mode: single
-    parameters:
-      digits: string
-    then:
-      - repeat:
-          count: !lambda return digits.size();
-          then:
-            - lambda: |-
-                button::Button *keys[] = {
-                  id(digit_0), id(digit_1), id(digit_2), id(digit_3), id(digit_4),
-                  id(digit_5), id(digit_6), id(digit_7), id(digit_8), id(digit_9)
-                };
-                keys[digits[iteration] - '0']->press();
-            - delay: 150ms
-      - button.press: tv_ok
+        - lambda: id(tv_remote).send_channel(channel, gap_ms, ok);
+    - action: burst
+      variables:
+        key: string
+        count: int
+        interval_ms: int
+      then:
+        - lambda: id(tv_remote).burst(key, count, interval_ms);
 
 button:
   # Top-row numbers work independently of Num Lock.
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 0
     id: digit_0
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x27 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 1
     id: digit_1
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x1E }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 2
     id: digit_2
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x1F }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 3
     id: digit_3
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x20 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 4
     id: digit_4
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x21 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 5
     id: digit_5
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x22 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 6
     id: digit_6
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x23 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 7
     id: digit_7
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x24 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 8
     id: digit_8
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x25 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Digit 9
     id: digit_9
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x26 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Up
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x52 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Down
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x51 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Left
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x50 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Right
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x4F }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: OK
     id: tv_ok
-    keyboard_id: tv_keyboard
     # Consumer Menu Pick maps to Android DPAD_CENTER.
     action: { type: consumer, code: 0x41 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Enter
-    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x28 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Back
-    keyboard_id: tv_keyboard
     action: { type: consumer, code: 0x224 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Home
-    keyboard_id: tv_keyboard
     action: { type: consumer, code: 0x223 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Menu
-    keyboard_id: tv_keyboard
     action: { type: consumer, code: 0x40 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Channel Up
-    keyboard_id: tv_keyboard
     action: { type: consumer, code: 0x9C }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Channel Down
-    keyboard_id: tv_keyboard
     action: { type: consumer, code: 0x9D }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Volume Up
-    keyboard_id: tv_keyboard
     action: volume_up
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Volume Down
-    keyboard_id: tv_keyboard
     action: volume_down
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Mute
-    keyboard_id: tv_keyboard
     action: mute
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Play Pause
-    keyboard_id: tv_keyboard
     action: play_pause
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Rewind
-    keyboard_id: tv_keyboard
     action: { type: consumer, code: 0xB4 }
-  - platform: ble_keyboard
+  - platform: ble_keyboard_remote
     name: Fast Forward
-    keyboard_id: tv_keyboard
     action: { type: consumer, code: 0xB3 }
-  - platform: template
+  - platform: ble_keyboard_remote
     name: Power
     icon: mdi:power
+    action: power
+  - platform: template
+    name: Connect
+    icon: mdi:bluetooth-connect
     on_press:
-      - script.execute: tv_power
+      - lambda: id(tv_remote).connect();
   - platform: template
     name: Pair TV
     entity_category: config
-    icon: mdi:bluetooth-connect
+    icon: mdi:bluetooth-settings
     on_press:
-      # Selecting the only slot restarts advertising but would drop a live connection.
-      - lambda: |-
-          if (!id(tv_keyboard).is_connected()) {
-            id(tv_keyboard).switch_host(0);
-          }
-  - platform: ble_keyboard
+      - lambda: id(tv_remote).pair();
+  - platform: template
     name: Unpair TV
     entity_category: config
     icon: mdi:bluetooth-off
-    keyboard_id: tv_keyboard
-    action: forget_all
+    on_press:
+      - lambda: id(tv_remote).unpair();
+  - platform: template
+    name: Reset Keys Sent
+    entity_category: config
+    icon: mdi:counter
+    on_press:
+      - lambda: id(tv_remote).reset_counts();

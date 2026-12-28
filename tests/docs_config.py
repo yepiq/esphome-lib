@@ -9,7 +9,7 @@ import tempfile
 
 import yaml
 
-from validate import DUMMY_SECRETS, ROOT, run, snapshot
+from validate import DUMMY_SECRETS, ROOT, classify, run, snapshot
 
 DOCS = [
     Path("README.md"), Path("devices/README.md"), Path("packages/README.md"),
@@ -17,6 +17,8 @@ DOCS = [
     *sorted(path.relative_to(ROOT) for path in (ROOT / "packages/appliances").glob("*/README.md")),
 ]
 URL = "https://github.com/yepiq/esphome-lib"
+# Example node names whose default configuration requires a newer builder.
+EXAMPLE_MINIMUMS = {"android-tv-remote": "2026.11.0"}
 
 
 def field(node, name):
@@ -106,14 +108,16 @@ def main():
             code, output = run([sys.executable, "-m", "esphome", "config", path.name],
                                examples, env, 180)
             (logs / f"{name}.log").write_text(output)
-            status = "PASS" if code == 0 else "FAIL"
+            device = field(field(node, "substitutions"), "name").value
+            status = classify(code, output, {"requires": EXAMPLE_MINIMUMS.get(device)})
             print(f"{status} {document} YAML block {index}", flush=True)
             results.append({"document": str(document), "block": index, "status": status})
-            if code:
+            if status == "FAIL":
                 print(output[-6000:], flush=True)
     (root / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-    print(f"{sum(item['status'] == 'PASS' for item in results)}/{len(results)} examples passed")
-    return 0 if results and all(item["status"] == "PASS" for item in results) else 1
+    expected = sum(item["status"] in ("PASS", "REJECTED") for item in results)
+    print(f"{expected}/{len(results)} examples matched expectations")
+    return 0 if results and expected == len(results) else 1
 
 
 if __name__ == "__main__":

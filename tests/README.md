@@ -186,6 +186,11 @@ Run it when changing garage C++ behavior, then config/compile both the standalon
 `tests/fixtures/garage-ble.yaml`. These host tests are deliberately separate from the config-only
 CI workflow, so routine YAML configuration edits do not trigger firmware or host compilation.
 
+Run `python tests/android_tv_remote_host_test.py` to check the Android TV remote's advertising
+windows, key timing, cancellation and send counters against a simulated Bluetooth stack.
+The test uses the real controller with ASan/UBSan and a deterministic clock. Confirm actual
+BLE reconnection on a paired box after flashing.
+
 The existing BLE host suite tests the checked-out implementation with ASan/UBSan and an SDK double:
 
 ```sh

@@ -147,3 +147,48 @@ cards:
         entity_id: button.android_tv_remote_unpair_tv
       confirmation:
         text: Remove the saved TV pairing from this remote?
+  - type: button
+    entity: sensor.android_tv_remote_keys_sent
+    name: Keys Sent
+    show_icon: false
+    show_state: true
+    tap_action:
+      action: more-info
+  - type: button
+    name: Connect
+    icon: mdi:bluetooth-connect
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_connect
+  - type: button
+    entity: sensor.android_tv_remote_keys_not_sent
+    name: Keys Not Sent
+    show_icon: false
+    show_state: true
+    tap_action:
+      action: more-info
+  - type: button
+    entity: number.android_tv_remote_wake_window
+    name: Wake Window
+    show_icon: false
+    show_state: true
+    tap_action:
+      action: more-info
+  - type: button
+    name: Home
+    icon: mdi:home
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_home
+  - type: button
+    name: Reset Counters
+    icon: mdi:counter
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_reset_keys_sent

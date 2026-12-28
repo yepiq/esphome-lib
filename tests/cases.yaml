@@ -1,5 +1,9 @@
 # A known_failure must fail for its documented reason; unexpected success fails CI too.
 cases:
+  - id: android-tv-remote
+    file: devices/android-tv-remote.yaml
+    requires: 2026.11.0
+    local_components: [ble_keyboard_remote]
   - id: thermostat-716
     file: devices/tuya-thermostat-716.yaml
     contract: thermostat-716

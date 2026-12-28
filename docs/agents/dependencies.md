@@ -79,3 +79,13 @@ currently sets `-Wl,--wrap=lt_reboot` and
 on affected versions and omit both on fixed versions. Validate and compile a WBR3/RTL8720C
 target such as `devices/fan-scheeair-nova-100.yaml` on both paths. Confirm the resolved framework
 version and linker flags. Remove this note when the fallback is retired.
+
+### Pending: Replace HomeOps BLE Keyboard Linker Wrappers
+
+[HomeOps v0.8.0](https://github.com/HomeOps/esphome-blekeyboard/tree/v0.8.0) starts advertising
+on boot and disconnect, falls back to open discovery and does not expose per-key send results.
+The Android TV remote's `ble_keyboard_remote` wraps Bluedroid GAP start/stop and GATT indicate
+at link time. These hooks apply to the entire firmware. Keep the keyboard as its sole BLE
+server. Retire the wrappers when upstream provides manual advertising control and report
+results. Recheck silent boot and disconnect, directed reconnect, both timeouts and counters
+with the host test and a paired device whenever upgrading HomeOps or ESP-IDF.
