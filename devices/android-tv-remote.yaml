@@ -13,6 +13,7 @@ external_components:
     components: [ble_keyboard]
   - source: !include ../packages/component-source.yaml
     components: [ble_keyboard_remote]
+    refresh: 0d
 
 # HomeOps owns the Bluedroid GATT server. Do not start a second BLE stack.
 esp32:
