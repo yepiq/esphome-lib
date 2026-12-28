@@ -558,7 +558,8 @@ packages:
    numpad card. On the TV, open **Settings → Remotes & Accessories → Pair accessory**,
    select **Android TV Remote** and confirm. Wait for **TV Connected** in Home Assistant.
 3. Open a search field on the TV and try **Digit 0**, **Digit 1**, **Digit 1**. The buttons use
-   the keyboard number row, so Num Lock does not affect them. Try **OK** to confirm.
+   the keyboard number row, so Num Lock does not affect them. **OK** sends the remote's
+   D-pad center command (HID Menu Pick). Use **Enter** for keyboard text fields.
 
 The remote is discoverable automatically on first boot. **Pair TV** restarts Bluetooth
 advertising while disconnected. If a TV is saved, the remote tries to reconnect to it first.
@@ -584,7 +585,14 @@ data:
 ```
 
 Changing the ESPHome node name changes the action prefix. Channel selection depends on the
-active TV app. Power may only work while the TV is awake.
+active TV app.
+
+**TV Paired** indicates a saved host. **TV Connected** indicates a live authenticated link.
+While connected, **Power** sends the power key. If the TV disconnects in standby, **Power**
+restarts advertising for the saved TV and waits up to eight seconds for reconnection.
+It logs a warning on timeout. A reconnect does not send a delayed toggle that could put a
+newly awakened TV back to sleep. If the link returns but the screen stays off, press **Power**
+again. Some devices require infrared or a model-specific wake signal in standby.
 
 ## RF Fan Control
 

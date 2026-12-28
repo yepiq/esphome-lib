@@ -100,6 +100,28 @@ cards:
       target:
         entity_id: button.android_tv_remote_ok
   - type: button
+    entity: binary_sensor.android_tv_remote_tv_paired
+    name: TV Paired
+    icon: mdi:bluetooth-settings
+    show_state: true
+    tap_action:
+      action: more-info
+  - type: button
+    name: Power
+    icon: mdi:power
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_power
+  - type: button
+    entity: binary_sensor.android_tv_remote_tv_connected
+    name: TV Connected
+    icon: mdi:bluetooth-connect
+    show_state: true
+    tap_action:
+      action: more-info
+  - type: button
     name: Pair TV
     icon: mdi:bluetooth-connect
     tap_action:
@@ -108,11 +130,13 @@ cards:
       target:
         entity_id: button.android_tv_remote_pair_tv
   - type: button
-    entity: binary_sensor.android_tv_remote_tv_connected
-    name: Bluetooth
-    show_state: true
+    name: Enter
+    icon: mdi:keyboard-return
     tap_action:
-      action: more-info
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.android_tv_remote_enter
   - type: button
     name: Unpair TV
     icon: mdi:bluetooth-off

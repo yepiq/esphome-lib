@@ -39,6 +39,11 @@ binary_sensor:
     type: paired
     on_release:
       - script.stop: enter_channel
+  # The keyboard's "paired" sensor follows the live link, even when a bond is saved.
+  - platform: template
+    name: TV Paired
+    entity_category: diagnostic
+    lambda: return id(tv_keyboard).get_host_slot(0).occupied;
 
 api:
   actions:
@@ -64,6 +69,39 @@ api:
               - logger.log: Send channel requires a connected TV and 1 to 6 digits
 
 script:
+  - id: tv_power
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: return id(tv_keyboard).is_connected() && id(tv_keyboard).is_paired();
+          then:
+            - lambda: id(tv_keyboard).send_power();
+          else:
+            - if:
+                condition:
+                  lambda: return id(tv_keyboard).get_host_slot(0).occupied;
+                then:
+                  # Re-advertise to the saved host. Never queue a toggle across a reconnect.
+                  - lambda: |-
+                      if (!id(tv_keyboard).is_connected()) {
+                        id(tv_keyboard).switch_host(0);
+                      }
+                  - wait_until:
+                      condition:
+                        binary_sensor.is_on: tv_connected
+                      timeout: 8s
+                  - if:
+                      condition:
+                        binary_sensor.is_off: tv_connected
+                      then:
+                        - logger.log:
+                            level: WARN
+                            format: TV did not reconnect during the Bluetooth wake attempt
+                else:
+                  - logger.log:
+                      level: WARN
+                      format: Pair the TV before using Power
   - id: enter_channel
     mode: single
     parameters:
@@ -153,6 +191,11 @@ button:
     name: OK
     id: tv_ok
     keyboard_id: tv_keyboard
+    # Consumer Menu Pick maps to Android DPAD_CENTER.
+    action: { type: consumer, code: 0x41 }
+  - platform: ble_keyboard
+    name: Enter
+    keyboard_id: tv_keyboard
     action: { type: combo, key: 0x28 }
   - platform: ble_keyboard
     name: Back
@@ -198,10 +241,11 @@ button:
     name: Fast Forward
     keyboard_id: tv_keyboard
     action: { type: consumer, code: 0xB3 }
-  - platform: ble_keyboard
+  - platform: template
     name: Power
-    keyboard_id: tv_keyboard
-    action: power
+    icon: mdi:power
+    on_press:
+      - script.execute: tv_power
   - platform: template
     name: Pair TV
     entity_category: config
