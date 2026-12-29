@@ -24,19 +24,21 @@ class RemoteKey : public button::Button {
 class Remote : public Component {
  public:
   Remote(ble_keyboard::BleKeyboard *keyboard, number::Number *window) : keyboard_(keyboard), window_(window) {}
+  void add_key(RemoteKey *key, const char *name, const char *action);
+#ifdef USE_BLE_KEYBOARD_REMOTE_BENCH
   void set_counters(sensor::Sensor *sent, sensor::Sensor *missed) {
     sent_ = sent;
     missed_ = missed;
   }
-  void add_key(RemoteKey *key, const char *name, const char *action);
   void setup() override { reset_counts(); }
-  void loop() override;
   void reset_counts();
+  void burst(const std::string &key, int count, int interval_ms);
+#endif
+  void loop() override;
   void pair();
   void connect();
   void unpair();
   void send_channel(const std::string &channel, int gap_ms, bool ok);
-  void burst(const std::string &key, int count, int interval_ms);
   void cancel();
 
  protected:
@@ -50,10 +52,12 @@ class Remote : public Component {
 
   ble_keyboard::BleKeyboard *keyboard_;
   number::Number *window_;
+#ifdef USE_BLE_KEYBOARD_REMOTE_BENCH
   sensor::Sensor *sent_{nullptr};
   sensor::Sensor *missed_{nullptr};
   uint32_t sent_count_{0};
   uint32_t missed_count_{0};
+#endif
   uint32_t window_start_{0};
   uint32_t window_ms_{0};
 

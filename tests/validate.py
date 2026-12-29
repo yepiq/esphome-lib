@@ -13,6 +13,7 @@ import tempfile
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+FIRMWARE_DIRS = ("devices", "bench", "kickstart")
 DUMMY_SECRETS = {
     "wifi_ssid": "test-network",
     "wifi_password": "test-password",
@@ -28,7 +29,7 @@ def tracked_files():
 
 def snapshot(destination):
     # Include new fixtures/packages too, but never copy credentials or build/cache directories.
-    for directory in ("devices", "kickstart", "packages", "components", "tests", "data-models"):
+    for directory in (*FIRMWARE_DIRS, "packages", "components", "tests", "data-models"):
         shutil.copytree(ROOT / directory, destination / directory,
                         ignore=shutil.ignore_patterns(".*", "secrets.yaml", "__pycache__", "*.pyc"))
 
@@ -83,10 +84,16 @@ def classify(code, output, case):
     return "PASS" if code == 0 else "FAIL"
 
 
+def firmware_case(path):
+    # Bench overlays intentionally share the basename of the device they include.
+    prefix = "bench-" if path.parts[0] == "bench" else ""
+    return {"id": prefix + path.stem, "file": str(path)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("targets", nargs="*", help="Case IDs or device/kickstart paths")
-    parser.add_argument("--all", action="store_true", help="Also validate every tracked device/kickstart")
+    parser.add_argument("targets", nargs="*", help="Case IDs or device/bench/kickstart paths")
+    parser.add_argument("--all", action="store_true", help="Also validate every tracked firmware entry")
     parser.add_argument("--timeout", type=int, default=180, help="Seconds per subprocess")
     args = parser.parse_args()
     files = tracked_files()
@@ -94,19 +101,23 @@ def main():
     cases = yaml.safe_load((ROOT / "tests/cases.yaml").read_text())["cases"]
     if args.targets:
         by_id = {case["id"]: case for case in cases}
+        by_file = {case["file"]: case for case in cases if not case.get("substitutions")
+                   and case["id"] == firmware_case(Path(case["file"]))["id"]}
         selected = []
         for target in args.targets:
             if target in by_id:
                 selected.append(by_id[target])
-            elif Path(target) in files and Path(target).parts[0] in ("devices", "kickstart") and target.endswith(".yaml"):
-                selected.append({"id": Path(target).stem, "file": target})
+            elif target in by_file and Path(target).parts[0] in FIRMWARE_DIRS:
+                selected.append(by_file[target])
+            elif Path(target) in files and Path(target).parts[0] in FIRMWARE_DIRS and target.endswith(".yaml"):
+                selected.append(firmware_case(Path(target)))
             else:
                 parser.error(f"Unknown case or tracked firmware: {target}")
         cases = selected
     if args.all:
         covered = {case["file"] for case in cases if not case.get("substitutions")}
-        cases += [{"id": path.stem, "file": str(path)} for path in files
-                  if path.parts[0] in ("devices", "kickstart") and len(path.parts) == 2
+        cases += [firmware_case(path) for path in files
+                  if path.parts[0] in FIRMWARE_DIRS and len(path.parts) == 2
                   and path.suffix == ".yaml" and str(path) not in covered]
 
     root = Path(tempfile.mkdtemp(prefix="esphome-lib-validation-"))

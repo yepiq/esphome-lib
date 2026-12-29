@@ -10,6 +10,7 @@
 - networking packages for Wi-Fi, Ethernet, API, OTA, and mDNS
 - functional modules for relays, lights, switches, energy monitors, and integrations
 - concrete `devices/*.yaml` files that compose those packages into real devices
+- `bench/*.yaml` files that extend devices for unattended testing
 - minimal `kickstart/*.yaml` firmware for first UART flashes of supported boards
 
 This repository is actively used. Treat it like production infrastructure: make small, deliberate,
@@ -23,7 +24,7 @@ carry repository instructions, not optional background. Do not preload the whole
 
 | Task or area | Read |
 |---|---|
-| Devices, hardware variants, kickstarts, boards or base-board templates | [Composition](docs/agents/composition.md) |
+| Devices, bench firmware, hardware variants, kickstarts, boards or base-board templates | [Composition](docs/agents/composition.md) |
 | Appliances, fixed wiring or hardware capability APIs | [Appliances](docs/agents/appliances.md) |
 | Functional modules, shared device behavior or wMBus meters | [Modules](docs/agents/modules.md) |
 | Board platform facts or GPIO/pin schemas | [Firmware platforms and pins](docs/agents/pins.md) |

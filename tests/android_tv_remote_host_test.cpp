@@ -83,6 +83,9 @@ void esphome::ble_keyboard::BleKeyboard::execute_action(const std::string &key) 
   if (duplicate)
     return;
   uint8_t report[]{0, 1};
+#ifndef USE_BLE_KEYBOARD_REMOTE_BENCH
+  auto __wrap_esp_ble_gatts_send_indicate = __real_esp_ble_gatts_send_indicate;
+#endif
   __wrap_esp_ble_gatts_send_indicate(0, 0, 0, 2, report, false);
   clock_ms += key == "ok" || key == "power" ? 50 : 30;
   report[1] = 0;
@@ -95,7 +98,9 @@ int main() {
   number::Number window;
   sensor::Sensor sent, missed;
   ble_keyboard_remote::Remote remote(&keyboard, &window);
+#ifdef USE_BLE_KEYBOARD_REMOTE_BENCH
   remote.set_counters(&sent, &missed);
+#endif
   ble_keyboard_remote::RemoteKey zero, seven, ok, power, up;
   remote.add_key(&zero, "Digit 0", "0");
   remote.add_key(&seven, "Digit 7", "7");
@@ -109,6 +114,18 @@ int main() {
   };
 
   remote.setup();
+#ifndef USE_BLE_KEYBOARD_REMOTE_BENCH
+  keyboard.host.occupied = keyboard.connected = true;
+  remote.send_channel("07", 150, true);
+  tick(0);
+  tick(150);
+  tick(150);
+  assert((keys == std::vector<std::string>{"0", "7", "ok"}));
+  keyboard.connected = false;
+  ok.press();
+  assert(keys.size() == 3);
+  puts("PASS Android TV general remote without bench counters");
+#else
   automatic();
   power.press();
   remote.connect();
@@ -226,4 +243,5 @@ int main() {
   remote.connect();
   assert(!keyboard.connected && !keyboard.host.occupied && starts == 5);
   puts("PASS Android TV advertising windows, HID counters and local sequences");
+#endif
 }

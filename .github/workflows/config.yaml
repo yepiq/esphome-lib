@@ -20,7 +20,8 @@ jobs:
             targets: --all
           - esphome: 2026.12.1
             targets: >-
-              android-tv-remote esp32-switch relay-rtc-esp32 relay-rtc-beken relay-rtc-mixed
+              android-tv-remote bench-android-tv-remote esp32-cam bench-esp32-cam
+              esp32-switch relay-rtc-esp32 relay-rtc-beken relay-rtc-mixed
               reject-relay-storage reject-relay-rtc-mode reject-relay-rtc-local-light
               ct16-channels ct16-virtual-uart vevor-lilygo vevor-heltec
               lcd-backlight lcd-backlight-custom earu-acquisition

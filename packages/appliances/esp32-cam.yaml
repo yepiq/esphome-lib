@@ -1,6 +1,16 @@
 # Ai-Thinker ESP32-CAM with the standard parallel camera connector.
+substitutions:
+  esphome_requirements:
+    - source: gc2145_camera
+      version: 2026.11.0
+
 packages:
   - !include ../boards/espressif/esp32cam.yaml
+
+external_components:
+  - source: !include ../component-source.yaml
+    components: [gc2145_camera]
+    refresh: 0d
 
 i2c:
   - id: camera_i2c
@@ -8,15 +18,13 @@ i2c:
     scl: GPIO27
     scan: false
 
-esp32_camera:
+gc2145_camera:
   name: None
   id: esp32_cam
   i2c_id: camera_i2c
-  external_clock:
-    pin:
-      number: GPIO0
-      ignore_strapping_warning: true
-    frequency: 10MHz
+  clock_pin:
+    number: GPIO0
+    ignore_strapping_warning: true
   data_pins:
     - number: GPIO5
       ignore_strapping_warning: true

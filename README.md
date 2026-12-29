@@ -155,6 +155,12 @@ their own native entities rather than that relay API.
 | [Weather ePaper Panel](devices/weather-epaper-panel.yaml) | HA weather/forecast dependency; verify physical display wiring. |
 | [Six-Zone Irrigation Controller](devices/tuya-6-zone-valve-controller.yaml) | **Bench draft.** Output polarity/load checks and final button behavior pending. |
 
+## Bench Firmware
+
+For unattended tests over the native API, use the [ESP32-CAM](bench/esp32-cam.yaml) or
+[Android TV Remote](bench/android-tv-remote.yaml) bench package. Each includes its device
+configuration. See [Bench firmware](bench/README.md) for dashboard stubs and Python examples.
+
 ## Hardware Appliances
 
 Use these to supply hardware to your own application. They do not provide application-specific

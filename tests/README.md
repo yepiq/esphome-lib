@@ -7,7 +7,8 @@ From the repository root:
 
 ```sh
 python tests/validate.py                              # Consumer matrix and JSON models
-python tests/validate.py --all                        # Also every tracked device/kickstart
+python tests/validate.py --all                        # Every tracked device, bench and kickstart
+python tests/validate.py esp32-cam bench-esp32-cam android-tv-remote bench-android-tv-remote
 python tests/validate.py source-tuya-product c3-light  # Named cases from cases.yaml
 python tests/validate.py devices/jummico-dehumidifier.yaml
 python -m unittest discover -s tests -p 'test_*.py'    # Runner and source-policy tests
@@ -16,7 +17,7 @@ python tests/docs_config.py                          # Complete consumer README 
 
 The runner invokes `esphome config`, never `esphome compile`. It copies working-tree content
 to a fresh temporary directory, excludes secrets and caches, and supplies dummy secrets there.
-Configurations with `secrets: false` have no secrets file anywhere in that copy. Device/kickstart
+Configurations with `secrets: false` have no secrets file anywhere in that copy. Firmware
 discovery for `--all` uses Git-tracked files; new public consumer combinations belong in `cases.yaml`.
 Logs, the snapshot and `results.json` remain at the printed artifact path for inspection.
 Third-party components and fonts can require network access. `ESPHOME_DATA_DIR` may select a
@@ -31,7 +32,7 @@ and an ESP-07 serial bridge. The bridge keeps serial logging off and a stricter 
 level. Existing configurations keep replay disabled.
 
 The documentation runner reads complete YAML examples (with `substitutions.name` and `packages`)
-from the root, device, package, module, networking and appliance READMEs. It mirrors this library's
+from the root, device, bench, package, module, networking and appliance READMEs. It mirrors this library's
 remote package entries to an isolated working-tree copy, preserves include vars/custom tags, and
 uses local custom components. This tests the example against the code being reviewed, not a stale
 GitHub checkout. Partial snippets and the HA script example are not standalone ESPHome firmware;
@@ -186,8 +187,11 @@ Run it when changing garage C++ behavior, then config/compile both the standalon
 `tests/fixtures/garage-ble.yaml`. These host tests are deliberately separate from the config-only
 CI workflow, so routine YAML configuration edits do not trigger firmware or host compilation.
 
-Run `python tests/android_tv_remote_host_test.py` to check the Android TV remote's advertising
-windows, key timing, cancellation and send counters against a simulated Bluetooth stack.
+The unit suite checks GC2145 register handling, brightness calculations, frame timestamps
+and the Python client's handling of paged results.
+
+Run `python tests/android_tv_remote_host_test.py` to check both Android TV remote builds
+against a simulated Bluetooth stack, including the bench burst action and send counters.
 The test uses the real controller with ASan/UBSan and a deterministic clock. Confirm actual
 BLE reconnection on a paired box after flashing.
 
@@ -210,7 +214,7 @@ the guard sources and wrapper flag are absent. The CT16 config cases include a d
 consumer and retain the actual 256-byte buffer without temporary diagnostic entities.
 
 It requires `clang++` (or `CXX` pointing to a compatible compiler), and builds only a small host
-executable, not firmware. CI runs the config matrix, all tracked devices/kickstarts and JSON checks
+executable, not firmware. CI runs the config matrix, all tracked firmware entries and JSON checks
 on pushes/PRs. The separate BLE host job runs for changes to that component or its tests, or on
 manual dispatch. Neither workflow compiles firmware. Changes to embedded C++ still require the
 focused embedded build above and its result in the change report.

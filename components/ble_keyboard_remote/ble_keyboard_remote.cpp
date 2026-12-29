@@ -14,8 +14,10 @@ esp_err_t __real_esp_ble_gap_stop_advertising();
 esp_err_t __wrap_esp_ble_gap_start_advertising(esp_ble_adv_params_t *) { return ESP_OK; }
 esp_err_t __wrap_esp_ble_gap_stop_advertising() { return ESP_OK; }
 
-esp_err_t __real_esp_ble_gatts_send_indicate(esp_gatt_if_t, uint16_t, uint16_t, uint16_t, uint8_t *, bool);
 }
+
+#ifdef USE_BLE_KEYBOARD_REMOTE_BENCH
+extern "C" esp_err_t __real_esp_ble_gatts_send_indicate(esp_gatt_if_t, uint16_t, uint16_t, uint16_t, uint8_t *, bool);
 
 // Only synchronous HID calls inside send_ count. The first report is key-down,
 // followed by an all-zero release. The keyboard may suppress both as a duplicate.
@@ -36,6 +38,7 @@ extern "C" esp_err_t __wrap_esp_ble_gatts_send_indicate(esp_gatt_if_t iface, uin
   }
   return result;
 }
+#endif
 
 namespace esphome::ble_keyboard_remote {
 
@@ -105,13 +108,16 @@ void Remote::unpair() {
   this->keyboard_->forget_all_hosts();
 }
 
+#ifdef USE_BLE_KEYBOARD_REMOTE_BENCH
 void Remote::reset_counts() {
   this->sent_count_ = this->missed_count_ = 0;
   this->sent_->publish_state(0);
   this->missed_->publish_state(0);
 }
+#endif
 
 void Remote::send_(const std::string &action) {
+#ifdef USE_BLE_KEYBOARD_REMOTE_BENCH
   ReportResult report;
   if (this->connected_()) {
     active_press = &report;
@@ -124,6 +130,10 @@ void Remote::send_(const std::string &action) {
     this->missed_->publish_state(++this->missed_count_);
   if (report.release_failed)
     ESP_LOGW(TAG, "Key release failed");
+#else
+  if (this->connected_())
+    this->keyboard_->execute_action(action);
+#endif
 }
 
 void RemoteKey::press_action() {
@@ -160,6 +170,7 @@ RemoteKey *Remote::find_key_(const std::string &name) {
   return nullptr;
 }
 
+#ifdef USE_BLE_KEYBOARD_REMOTE_BENCH
 void Remote::burst(const std::string &key, int count, int interval_ms) {
   if (this->remaining_ || !this->connected_() || key.empty() || key.size() > 32 ||
       count < 1 || count > 10000 || interval_ms < 1 || interval_ms > 60000) {
@@ -173,6 +184,7 @@ void Remote::burst(const std::string &key, int count, int interval_ms) {
   }
   this->start_(count, interval_ms, true);
 }
+#endif
 
 void Remote::send_channel(const std::string &channel, int gap_ms, bool ok) {
   if (this->remaining_ || !this->connected_() || channel.empty() || channel.size() > 6 ||

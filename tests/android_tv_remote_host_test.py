@@ -12,12 +12,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     device = yaml.load((ROOT / "devices/android-tv-remote.yaml").read_text(), Loader=yaml.BaseLoader)
+    bench = yaml.load((ROOT / "bench/android-tv-remote.yaml").read_text(), Loader=yaml.BaseLoader)
     actions = {a["action"]: a["variables"] for a in device["api"]["actions"]}
+    assert set(actions) == {"send_channel"}
+    assert "bench" not in device["ble_keyboard_remote"]
     assert actions["send_channel"] == {
         "channel": "string", "gap_ms": {"type": "int", "default": "150"},
         "ok": {"type": "bool", "default": "true"},
     }
-    assert actions["burst"] == {"key": "string", "count": "int", "interval_ms": "int"}
+    burst, = bench["api"]["actions"]
+    assert burst["action"] == "burst"
+    assert burst["variables"] == {"key": "string", "count": "int", "interval_ms": "int"}
     assert device["number"][0]["initial_value"] == "8"
     with tempfile.TemporaryDirectory(prefix="tv-remote-host-") as directory:
         # The test provides only the SDK types and calls the controller uses.
@@ -28,11 +33,12 @@ def main():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
         binary = Path(directory) / "remote-test"
-        subprocess.run([os.environ.get("CXX", "clang++"), "-std=c++17",
-                        "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
-                        "-I", directory, "-I", ROOT / "components/ble_keyboard_remote",
-                        ROOT / "tests/android_tv_remote_host_test.cpp", "-o", binary], check=True)
-        subprocess.run([binary], check=True)
+        for flags in ([], ["-DUSE_BLE_KEYBOARD_REMOTE_BENCH"]):
+            subprocess.run([os.environ.get("CXX", "clang++"), "-std=c++17", *flags,
+                            "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+                            "-I", directory, "-I", ROOT / "components/ble_keyboard_remote",
+                            ROOT / "tests/android_tv_remote_host_test.cpp", "-o", binary], check=True)
+            subprocess.run([binary], check=True)
 
 
 if __name__ == "__main__":

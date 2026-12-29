@@ -84,8 +84,17 @@ version and linker flags. Remove this note when the fallback is retired.
 
 [HomeOps v0.8.0](https://github.com/HomeOps/esphome-blekeyboard/tree/v0.8.0) starts advertising
 on boot and disconnect, falls back to open discovery and does not expose per-key send results.
-The Android TV remote's `ble_keyboard_remote` wraps Bluedroid GAP start/stop and GATT indicate
-at link time. These hooks apply to the entire firmware. Keep the keyboard as its sole BLE
+The Android TV remote's `ble_keyboard_remote` wraps Bluedroid GAP start/stop at link time.
+Only the bench build also wraps GATT indicate to count reports. These hooks apply to the
+entire firmware. Keep the keyboard as its sole BLE
 server. Retire the wrappers when upstream provides manual advertising control and report
 results. Recheck silent boot and disconnect, directed reconnect, both timeouts and counters
 with the host test and a paired device whenever upgrading HomeOps or ESP-IDF.
+
+### Pending: GC2145 register controls and JPEG output
+
+The GC2145 driver in `espressif/esp32-camera` 2.1.7 has stub exposure, gain and white
+balance setters. The [camera component](../../components/gc2145_camera/) uses raw registers
+and a bounded callback sink because `frame2jpg()` truncates large images at 128 KiB.
+Revisit these workarounds when upgrading the driver. Before replacing them, verify
+manual readback and brightness across mode changes, and decode a full large still.

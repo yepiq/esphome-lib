@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from validate import ROOT, classify, tracked_files, unique_pairs
+from validate import FIRMWARE_DIRS, ROOT, classify, firmware_case, tracked_files, unique_pairs
 
 
 def min_version_lines(node):
@@ -32,6 +32,10 @@ def min_version_lines(node):
 
 
 class ValidationTests(unittest.TestCase):
+    def test_bench_and_device_logs_are_distinct(self):
+        self.assertEqual(firmware_case(Path("bench/esp32-cam.yaml"))["id"], "bench-esp32-cam")
+        self.assertEqual(firmware_case(Path("devices/esp32-cam.yaml"))["id"], "esp32-cam")
+
     def test_min_version_scanner(self):
         config = yaml.compose("""
 defaults:
@@ -51,7 +55,7 @@ substitutions:
     def test_min_version_has_one_owner(self):
         result = subprocess.run(
             ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--",
-             "devices", "kickstart", "packages", "tests/fixtures"],
+             *FIRMWARE_DIRS, "packages", "tests/fixtures"],
             cwd=ROOT, capture_output=True, text=True, check=True,
         )
         owner = Path("packages/boards/templates/base-board.yaml")
@@ -99,7 +103,7 @@ substitutions:
 
     def test_devices_inherit_logger_thresholds(self):
         for path in tracked_files():
-            if path.parts[0] != "devices" or path.suffix != ".yaml":
+            if path.parts[0] not in ("devices", "bench") or path.suffix != ".yaml":
                 continue
             with self.subTest(path=str(path)):
                 config = yaml.load((ROOT / path).read_text(), Loader=yaml.BaseLoader)

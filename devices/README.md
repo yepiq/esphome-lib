@@ -10,23 +10,42 @@ existing values to preserve its network identity and Home Assistant presentation
 ## ESP32-CAM
 
 Use [esp32-cam.yaml](esp32-cam.yaml) for an ESP32-CAM with Ai-Thinker wiring, PSRAM and a
-GC2145 sensor. The [appliance](../packages/appliances/esp32-cam.yaml) supplies the fixed wiring.
-The ESP32 converts raw RGB565 frames from the GC2145 to JPEG in software. ESPHome 2026.11.0 or later
-is required for `capture_delay`, which discards frames buffered before a snapshot request.
-The device exposes the camera to Home Assistant and serves two browser URLs over Wi-Fi.
-Use these only on a trusted LAN. Anyone who can reach the HTTP ports can view the camera.
+GC2145 sensor. The [appliance](../packages/appliances/esp32-cam.yaml) supplies the fixed wiring
+and [camera component](../components/gc2145_camera/). Use ESPHome 2026.11.0 or later.
+The native API and HTTP endpoints have no login. Use a trusted LAN. The camera works without
+Home Assistant and accepts OTA updates.
 
 | Browser URL | Result |
 | --- | --- |
 | `http://esp32-cam.local:8081/` | One JPEG still. Reload for another picture. |
 | `http://esp32-cam.local:8080/` | Live MJPEG. Close the tab before switching viewers. |
 
-Both use 640×480 images. The stream supports one HTTP viewer at a time. Expect roughly one
-frame per second at this resolution. For faster updates, override `esp32_camera.resolution`
-with `320x240`. This also reduces the field of view on the GC2145.
+Both URLs and the native camera default to full-view 800×600 colour JPEGs. Use your configured
+hostname or IP address. The stream supports one HTTP viewer at a time. Close it before
+opening another viewer. **Reset Reason** reports the last restart cause.
 
-If you change `name`, replace `esp32-cam` in both URLs. Use the board's IP address in place
-of `esp32-cam.local` on networks without mDNS.
+### Calibrating and locking the camera
+
+Use the Home Assistant switches and numbers or the native API. With an auto switch
+on, the corresponding numbers track the hardware. Turn it off to hold the current values
+and allow writes. Switch choices and manual settings persist across restarts. Allow the
+sensor to settle before locking and wait for readback before requesting the next picture.
+
+| Switch | Manual numbers | Raw units on [GC2145 register page 0](https://aithinker-static.oss-cn-shenzhen.aliyuncs.com/docs/Public%20Document%20Center/OpenHardware/cam-d/cam-d200/ChipManual/GalaxyCore-GC2145.pdf) |
+| --- | --- | --- |
+| Auto Exposure | Exposure | 0–8191 lines (0x03–04) |
+| Auto Gain | Gain | 0–255 digital pre-gain (0xB1) |
+| Auto White Balance | Red Gain, Blue Gain | 0–255 per channel (0xB3, 0xB5) |
+
+The GC2145 couples exposure and gain in one automatic loop. With both enabled the sensor
+controls both. With only one enabled the firmware adjusts that channel from mean brightness.
+Locking gain also holds post-gain and the column-gain selector (page 0, bit 0 of 0x25).
+Locking white balance holds green along with red and blue. Older builds saved only the
+digital gain stages. Upgrading keeps those settings and uses the driver's reset value
+for the missing selector. To recalibrate a previously locked unit, enable both Auto
+Exposure and Auto Gain, let them stabilize on the reference scene and lock again.
+
+For scripted monitor tests, use the [bench camera](../bench/README.md#esp32-cam).
 
 ## Tuya CT Clamp 2EM 80A
 
@@ -604,7 +623,7 @@ For a three-column numpad, add a **Manual** card to your Home Assistant dashboar
 the [numpad card YAML](../docs/android-tv-remote-card.yaml). Check entity IDs and action
 prefixes if you changed the node name. Tap **Wake Window** to adjust the duration.
 
-### Automated key sequences
+### Sending a channel
 
 Call `send_channel` with one to six digits. Quote the channel to preserve leading zeros.
 The optional `gap_ms` is the pause after each release before the next key (0–60000 ms,
@@ -620,31 +639,8 @@ data:
   ok: true
 ```
 
-Use `burst` to repeat one key 1–10000 times. The ESP32 schedules the presses locally.
-`interval_ms` is the requested time between press starts (1–60000 ms). Actual intervals
-depend on the main loop and the key hold time, about 30 ms for keyboard keys and 50 ms
-for consumer and power keys. Use the button name, such as `OK`, `Up`, `Channel Up` or
-`Digit 7`. Case is ignored, underscores and hyphens stand for spaces, and `"7"` also
-works. Management buttons such as **Unpair TV** are excluded.
-
-```yaml
-action: esphome.android_tv_remote_burst
-data:
-  key: Up
-  count: 10
-  interval_ms: 200
-```
-
-Only one sequence runs at a time. Both actions reject invalid, busy or disconnected
-requests with a log warning. A disconnect cancels outstanding presses.
-
-For a loss test, wait for **TV Connected**, press **Reset Keys Sent** and check both
-counters are zero. Run one sequence without other button presses. Compare the final
-**Keys Sent** with the key-down events on Android. This counter measures reports accepted
-by the local Bluetooth stack. It cannot confirm delivery to Android. **Keys Not Sent**
-counts attempted presses that failed or were suppressed, including individual key presses
-while disconnected. Rejected sequences, cancelled tails and advertising requests do not
-count as attempts. A failed key release logs a warning. Both counters reset on reboot.
+A busy or disconnected remote rejects a channel request. A disconnect cancels outstanding
+presses. For scripted testing, use the [bench remote](../bench/README.md#android-tv-remote).
 
 ## RF Fan Control
 

@@ -1,6 +1,6 @@
 # Composition Model
 
-Read for: Device, kickstart, board and base-board changes.
+Read for: Device, bench firmware, kickstart, board and base-board changes.
 
 These instructions supplement [AGENTS.md](../../AGENTS.md). Paths and YAML examples are
 relative to the repository root unless stated otherwise.
@@ -21,6 +21,14 @@ devices/<device>.yaml
   -> optional packages/modules/*.yaml
   -> device-specific components and overrides
 ```
+
+### Bench firmware
+
+Use `bench/<device>.yaml` for unattended tests. Include `../devices/<device>.yaml`
+directly so wiring, ordinary controls and networking stay shared. Give the bench entry
+its own default node name and pass `networking.time.source: none` for standalone uptime.
+Enable test actions, counters and measurement buffers only in the bench entry. Validate
+both configurations and document the test interface in [bench/README.md](../../bench/README.md).
 
 ### Devices
 

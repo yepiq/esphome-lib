@@ -515,6 +515,33 @@ def check(config, contract, substitutions):
         assert not config["logger"].get("boot_log_buffer_size")
     if contract == "versions":
         return
+    if contract.removeprefix("bench-") in ("android-tv-remote", "esp32-cam"):
+        bench = contract.startswith("bench-")
+        assert config["esphome"]["name"] == contract
+        assert uptime["type"] == ("seconds" if bench else "timestamp")
+        assert ("ha_time" in ids(config, "time")) == (not bench)
+        assert any(item["platform"] == "esphome" for item in config["ota"])
+        actions = {a["action"] for a in config["api"].get("actions", [])}
+        if contract.endswith("android-tv-remote"):
+            controller = config["ble_keyboard_remote"]
+            assert ("bench" in controller) == bench
+            assert actions == ({"send_channel", "burst"} if bench else {"send_channel"})
+            buttons = {b["name"] for b in config["button"]}
+            assert {"Pair TV", "Unpair TV", "OK", "Connect", "Digit 0"} <= buttons
+            assert ("Reset Keys Sent" in buttons) == bench
+            if bench:
+                assert controller["bench"]["keys_sent"]["name"] == "Keys Sent"
+                assert controller["bench"]["keys_not_sent"]["name"] == "Keys Not Sent"
+        else:
+            camera = config["gc2145_camera"]
+            assert ("bench" in camera) == bench
+            assert actions == ({"measure_brightness", "brightness_result", "large_still"} if bench else set())
+            assert camera["auto_exposure"]["name"] == "Auto Exposure"
+            assert {(s["port"], s["mode"]) for s in config["esp32_camera_web_server"]} == {
+                (8080, "STREAM"), (8081, "SNAPSHOT")}
+            if bench:
+                assert camera["bench"]["settled"]["name"] == "Settled"
+        return
     if contract == "relay-cycle":
         switch = entity(config, "switch", "channel1_power_relay")
         assert switch["restore_mode"] == "RESTORE_DEFAULT_OFF" and "restore_state" not in switch

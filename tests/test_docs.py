@@ -16,7 +16,7 @@ class DocumentationTests(unittest.TestCase):
     def test_device_catalog_coverage(self):
         catalog = (ROOT / "README.md").read_text()
         for path in tracked_files():
-            if path.parent == Path("devices") and path.suffix == ".yaml":
+            if path.parent in (Path("devices"), Path("bench")) and path.suffix == ".yaml":
                 self.assertIn(f"]({path})", catalog, str(path))
 
     def test_local_links(self):

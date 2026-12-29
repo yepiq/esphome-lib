@@ -2,6 +2,12 @@
 cases:
   - id: android-tv-remote
     file: devices/android-tv-remote.yaml
+    contract: android-tv-remote
+    requires: 2026.11.0
+    local_components: [ble_keyboard_remote]
+  - id: bench-android-tv-remote
+    file: bench/android-tv-remote.yaml
+    contract: bench-android-tv-remote
     requires: 2026.11.0
     local_components: [ble_keyboard_remote]
   - id: thermostat-716
@@ -30,7 +36,14 @@ cases:
     file: kickstart/kickstart-esp32cam.yaml
   - id: esp32-cam
     file: devices/esp32-cam.yaml
+    contract: esp32-cam
     requires: 2026.11.0
+    local_components: [gc2145_camera]
+  - id: bench-esp32-cam
+    file: bench/esp32-cam.yaml
+    contract: bench-esp32-cam
+    requires: 2026.11.0
+    local_components: [gc2145_camera]
   - id: esp07-serial-bridge
     file: devices/esp07-serial-bridge.yaml
     contract: serial-bridge

@@ -1,0 +1,36 @@
+substitutions:
+  name: bench-android-tv-remote
+  friendly_name: Bench Android TV Remote
+
+packages:
+  - !include
+    file: ../devices/android-tv-remote.yaml
+    vars:
+      networking:
+        time:
+          source: none
+
+ble_keyboard_remote:
+  bench:
+    keys_sent:
+      name: Keys Sent
+    keys_not_sent:
+      name: Keys Not Sent
+
+api:
+  actions:
+    - action: burst
+      variables:
+        key: string
+        count: int
+        interval_ms: int
+      then:
+        - lambda: id(tv_remote).burst(key, count, interval_ms);
+
+button:
+  - platform: template
+    name: Reset Keys Sent
+    entity_category: config
+    icon: mdi:counter
+    on_press:
+      - lambda: id(tv_remote).reset_counts();

@@ -9,16 +9,16 @@ import tempfile
 
 import yaml
 
-from validate import DUMMY_SECRETS, ROOT, classify, run, snapshot
+from validate import DUMMY_SECRETS, FIRMWARE_DIRS, ROOT, classify, run, snapshot
 
 DOCS = [
-    Path("README.md"), Path("devices/README.md"), Path("packages/README.md"),
+    Path("README.md"), Path("devices/README.md"), Path("bench/README.md"), Path("packages/README.md"),
     Path("packages/modules/README.md"), Path("packages/modules/networking/README.md"),
     *sorted(path.relative_to(ROOT) for path in (ROOT / "packages/appliances").glob("*/README.md")),
 ]
 URL = "https://github.com/yepiq/esphome-lib"
 # Example node names whose default configuration requires a newer builder.
-EXAMPLE_MINIMUMS = {"android-tv-remote": "2026.11.0"}
+EXAMPLE_MINIMUMS = {name: "2026.11.0" for name in ("android-tv-remote", "bench-remote", "bench-camera")}
 
 
 def field(node, name):
@@ -57,7 +57,7 @@ def local_packages(node, work):
                 prefix = "esphome-lib/"
                 if path.value.startswith(prefix):
                     return [include_node(work / path.value[len(prefix):], field(entry, "vars"))]
-                if Path(path.value).parts[0] in ("devices", "packages", "kickstart"):
+                if Path(path.value).parts[0] in (*FIRMWARE_DIRS, "packages"):
                     return [include_node(work / path.value, field(entry, "vars"))]
             return [entry]
         files = field(entry, "files")

@@ -1,0 +1,46 @@
+substitutions:
+  name: bench-esp32-cam
+  friendly_name: Bench ESP32-CAM
+
+packages:
+  - !include
+    file: ../devices/esp32-cam.yaml
+    vars:
+      networking:
+        time:
+          source: none
+
+gc2145_camera:
+  bench: {}
+
+# Keep enough TCP data in flight for a large still.
+esp32:
+  framework:
+    sdkconfig_options:
+      CONFIG_LWIP_TCP_SND_BUF_DEFAULT: '14400'
+
+wifi:
+  power_save_mode: none
+
+api:
+  actions:
+    - action: measure_brightness
+      supports_response: only
+      variables:
+        duration_ms: int
+      then:
+        - api.respond:
+            data: !lambda id(esp32_cam).measure(duration_ms, root);
+    - action: brightness_result
+      supports_response: only
+      variables:
+        job: int
+        offset: int
+      then:
+        - api.respond:
+            data: !lambda id(esp32_cam).result(job, offset, root);
+    - action: large_still
+      supports_response: only
+      then:
+        - api.respond:
+            data: !lambda id(esp32_cam).large_still(root);
