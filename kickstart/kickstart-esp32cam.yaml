@@ -1,0 +1,6 @@
+substitutions:
+  name: kickstart-esp32cam
+  friendly_name: Kickstart ESP32-CAM
+
+packages:
+  - !include ../packages/boards/espressif/esp32cam.yaml

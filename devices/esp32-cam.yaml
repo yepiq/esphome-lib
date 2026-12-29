@@ -1,0 +1,27 @@
+substitutions:
+  name: esp32-cam
+  friendly_name: ESP32-CAM
+  esphome_requirements:
+    - source: esp32_camera.capture_delay
+      version: 2026.11.0
+
+packages:
+  - !include ../packages/appliances/esp32-cam.yaml
+
+esp32_camera:
+  # The GC2145 supplies raw frames. A nonzero quality enables software JPEG encoding.
+  pixel_format: RGB565
+  resolution: 640x480
+  jpeg_quality: 26
+  frame_buffer_count: 1
+  max_framerate: 10 fps
+  idle_framerate: 0 fps
+  # Discard any frame buffered before a snapshot request.
+  capture_delay: 10ms
+
+# These HTTP endpoints have no authentication. Use only on a trusted LAN.
+esp32_camera_web_server:
+  - port: 8081
+    mode: snapshot
+  - port: 8080
+    mode: stream

@@ -162,6 +162,7 @@ Modbus registers, LVGL pages or radio protocols.
 
 | Example device | Appliance reference |
 | --- | --- |
+| [ESP32-CAM](devices/esp32-cam.yaml) | [Ai-Thinker camera wiring](packages/appliances/esp32-cam.yaml) with [JPEG snapshots and MJPEG streaming](devices/README.md#esp32-cam). |
 | [KinCony KC868-A6](devices/kincony-kc868-a6.yaml) | [Original ESP32 A6](packages/appliances/kincony-kc868-a6/README.md), not A6v3. |
 | [Waveshare 8DI/8RO](devices/waveshare-esp32-s3-eth-8di-8ro.yaml) | [Ethernet I/O board](packages/appliances/waveshare-esp32-s3-eth-8di-8ro/README.md). |
 | [Waveshare LCD 7B](devices/waveshare-esp32-s3-touch-lcd-7b.yaml) | [Display/touch subsystem](packages/appliances/waveshare-esp32-s3-touch-lcd-7b/README.md); application owns LVGL. |

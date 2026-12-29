@@ -1,0 +1,33 @@
+# Ai-Thinker ESP32-CAM with the standard parallel camera connector.
+packages:
+  - !include ../boards/espressif/esp32cam.yaml
+
+i2c:
+  - id: camera_i2c
+    sda: GPIO26
+    scl: GPIO27
+    scan: false
+
+esp32_camera:
+  name: None
+  id: esp32_cam
+  i2c_id: camera_i2c
+  external_clock:
+    pin:
+      number: GPIO0
+      ignore_strapping_warning: true
+    frequency: 10MHz
+  data_pins:
+    - number: GPIO5
+      ignore_strapping_warning: true
+    - GPIO18
+    - GPIO19
+    - GPIO21
+    - GPIO36
+    - GPIO39
+    - GPIO34
+    - GPIO35
+  vsync_pin: GPIO25
+  href_pin: GPIO23
+  pixel_clock_pin: GPIO22
+  power_down_pin: GPIO32

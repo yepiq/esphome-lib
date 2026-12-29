@@ -26,6 +26,11 @@ cases:
   - id: kickstart-bk7231n-tuya
     file: kickstart/kickstart-bk7231n-tuya.yaml
     local_components: [bk72xx_ota_packaging]
+  - id: kickstart-esp32cam
+    file: kickstart/kickstart-esp32cam.yaml
+  - id: esp32-cam
+    file: devices/esp32-cam.yaml
+    requires: 2026.11.0
   - id: esp07-serial-bridge
     file: devices/esp07-serial-bridge.yaml
     contract: serial-bridge

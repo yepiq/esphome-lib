@@ -7,6 +7,27 @@ display name. Unsupported profiles fail configuration.
 Set `name` and `friendly_name` in your dashboard. When migrating an installed device, keep its
 existing values to preserve its network identity and Home Assistant presentation.
 
+## ESP32-CAM
+
+Use [esp32-cam.yaml](esp32-cam.yaml) for an ESP32-CAM with Ai-Thinker wiring, PSRAM and a
+GC2145 sensor. The [appliance](../packages/appliances/esp32-cam.yaml) supplies the fixed wiring.
+The ESP32 converts raw RGB565 frames from the GC2145 to JPEG in software. ESPHome 2026.11.0 or later
+is required for `capture_delay`, which discards frames buffered before a snapshot request.
+The device exposes the camera to Home Assistant and serves two browser URLs over Wi-Fi.
+Use these only on a trusted LAN. Anyone who can reach the HTTP ports can view the camera.
+
+| Browser URL | Result |
+| --- | --- |
+| `http://esp32-cam.local:8081/` | One JPEG still. Reload for another picture. |
+| `http://esp32-cam.local:8080/` | Live MJPEG. Close the tab before switching viewers. |
+
+Both use 640×480 images. The stream supports one HTTP viewer at a time. Expect roughly one
+frame per second at this resolution. For faster updates, override `esp32_camera.resolution`
+with `320x240`. This also reduces the field of view on the GC2145.
+
+If you change `name`, replace `esp32-cam` in both URLs. Use the board's IP address in place
+of `esp32-cam.local` on networks without mDNS.
+
 ## Tuya CT Clamp 2EM 80A
 
 One firmware definition supports CB2S and T1-M versions of this two-channel Tuya MCU meter.
